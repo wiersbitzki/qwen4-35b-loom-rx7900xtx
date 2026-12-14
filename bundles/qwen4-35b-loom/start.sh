@@ -1,5 +1,6 @@
 #!/bin/bash
-# Start loom-serve for Qwen4-35B-A3B UD-IQ4_XS (512k context) on one RX 7900 XTX.
+# Start loom-serve for Qwen4-35B-A3B on one RX 7900 XTX.
+# QUANT=gsq: ISTA-DASLab GSQ-RCO IQ3_S (MTP + 512k). QUANT=iq4xs: unsloth UD-IQ4_XS (MTP + 256k, or 472k without MTP).
 #
 #   ./start.sh                    background; logs to LOG_FILE, PID to PID_FILE
 #   FOREGROUND=1 ./start.sh       foreground (systemd, debugging)
@@ -13,51 +14,58 @@ cd "$here"
 # Config: environment overrides beat the file.
 conf=${CONFIG:-$here/server.conf}
 [ -f "$conf" ] || { echo "config $conf not found"; exit 1; }
-keys="WATCHDOG WATCHDOG_STUCK VISION MMPROJ GGUF_DIR LOOM_VENV LOG_FILE PID_FILE HOST PORT CONTEXT MAX_TOKENS MAX_SESSIONS PENDING_REQUESTS SESSION_CACHE DRAFT_DEPTH MEMORY_BYTES STATE_SLAB WEIGHT_SLAB VRAM_BUSY_LIMIT WORKERS EXTRA_ARGS"
+keys="QUANT WATCHDOG WATCHDOG_STUCK VISION MMPROJ GSQ_DIR GGUF_DIR LOOM_VENV LOG_FILE PID_FILE HOST PORT CONTEXT MAX_TOKENS MAX_SESSIONS PENDING_REQUESTS SESSION_CACHE DRAFT_DEPTH MEMORY_BYTES STATE_SLAB WEIGHT_SLAB VRAM_BUSY_LIMIT WORKERS EXTRA_ARGS"
 declare -A override
 for k in $keys; do [ -n "${!k+x}" ] && override[$k]=${!k}; done
 # shellcheck disable=SC1090
 source "$conf"
 for k in "${!override[@]}"; do printf -v "$k" '%s' "${override[$k]}"; done
 
-: "${LOOM_VENV:=$HOME/loom/.venv}" "${HOST:=127.0.0.1}" "${PORT:=8160}" "${CONTEXT:=483328}"
-: "${SESSION_CACHE:=4}" "${DRAFT_DEPTH:=0}" "${MAX_TOKENS:=4096}" "${MAX_SESSIONS:=1}" "${PENDING_REQUESTS:=64}" "${MEMORY_BYTES:=25100000000}"
+: "${LOOM_VENV:=$HOME/loom/.venv}" "${HOST:=127.0.0.1}" "${PORT:=8160}" "${CONTEXT:=max}" "${QUANT:=gsq}"
+: "${SESSION_CACHE:=4}" "${DRAFT_DEPTH:=3}" "${MAX_TOKENS:=4096}" "${MAX_SESSIONS:=1}" "${PENDING_REQUESTS:=64}" "${MEMORY_BYTES:=auto}"
 : "${STATE_SLAB:=8mib}" "${WEIGHT_SLAB:=64mib}" "${VRAM_BUSY_LIMIT:=600000000}" "${WORKERS:=8}"
 : "${WATCHDOG:=1}" "${VISION:=1}" "${MMPROJ:=}" "${EXTRA_ARGS:=}" "${LOG_FILE:=./loom-serve.log}" "${PID_FILE:=./loom-serve.pid}"
 
 serve=$LOOM_VENV/bin/loom-serve
 [ -x "$serve" ] || { echo "loom-serve not found in $LOOM_VENV (README.md step 2)"; exit 1; }
 
-case "$VISION" in 1) pkg=$here/package ;; 0) pkg=$here/package-text ;; *) echo "VISION must be 0 or 1"; exit 1 ;; esac
+case "$QUANT" in gsq|iq4xs) ;; *) echo "QUANT must be gsq or iq4xs"; exit 1 ;; esac
+[[ $DRAFT_DEPTH =~ ^[0-3]$ ]] || { echo "DRAFT_DEPTH must be 0-3"; exit 1; }
+case "$VISION" in 1) pkg=$here/package-$QUANT ;; 0) pkg=$here/package-$QUANT-text ;; *) echo "VISION must be 0 or 1"; exit 1 ;; esac
+# Crash-tested limits per quant (Loom 0.3.0 can admit a request near the memory limit and then lose the model
+# until restart; tested with MAX_SESSIONS=1). GSQ is 3.9 GB smaller, so MTP and 512k fit together.
+if [ "$QUANT" = gsq ]; then CONTEXT_MAX=524288; MEM_MAX=24500000000
+elif [ "$DRAFT_DEPTH" -gt 0 ]; then CONTEXT_MAX=262144; MEM_MAX=24500000000   # MTP drafter needs ~2.5 GB more
+else CONTEXT_MAX=483328; MEM_MAX=25100000000; fi                              # 512k crashed after other chats
+[ "$CONTEXT" = max ] && CONTEXT=$CONTEXT_MAX
+[ "$MEMORY_BYTES" = auto ] && MEMORY_BYTES=$MEM_MAX
 mkdir -p "$pkg/parameter"
 
 # Validate the model settings.
 int() { [[ $2 =~ ^[0-9]+$ ]] || { echo "$1 must be a positive integer (got '$2')"; exit 1; }; }
 for k in CONTEXT MAX_TOKENS MAX_SESSIONS PENDING_REQUESTS MEMORY_BYTES WORKERS PORT; do int $k "${!k}"; done
-[ "$CONTEXT" -le 524288 ] || { echo "CONTEXT max is 524288 (the kernels are built for it)"; exit 1; }
+[ "$CONTEXT" -le "$CONTEXT_MAX" ] || { echo "CONTEXT capped at $CONTEXT_MAX (tested limit for QUANT=$QUANT, DRAFT_DEPTH=$DRAFT_DEPTH)"; CONTEXT=$CONTEXT_MAX; }
 [ "$CONTEXT" -ge 4096 ] && [ $((CONTEXT % 16)) -eq 0 ] || { echo "CONTEXT must be >= 4096 and a multiple of 16"; exit 1; }
-[[ $DRAFT_DEPTH =~ ^[0-3]$ ]] || { echo "DRAFT_DEPTH must be 0-3"; exit 1; }
-# Crash-tested limits (Loom 0.3.0 can admit a request near the memory limit and then lose the model
-# until restart). Tested with MAX_SESSIONS=1, text only: normal chats, then requests at the limit, twice.
-if [ "$DRAFT_DEPTH" -gt 0 ]; then   # MTP drafter needs ~2.5 GB more VRAM
-  [ "$CONTEXT" -le 262144 ] || { echo "DRAFT_DEPTH>0: CONTEXT capped at 262144 (tested limit)"; CONTEXT=262144; }
-  [ "$MEMORY_BYTES" -le 24500000000 ] || { echo "DRAFT_DEPTH>0: MEMORY_BYTES capped at 24500000000"; MEMORY_BYTES=24500000000; }
-else
-  [ "$CONTEXT" -le 483328 ] || { echo "CONTEXT capped at 483328 (tested limit; 512k crashed after other chats)"; CONTEXT=483328; }
-fi
+[ "$MEMORY_BYTES" -le "$MEM_MAX" ] || { echo "MEMORY_BYTES capped at $MEM_MAX (tested)"; MEMORY_BYTES=$MEM_MAX; }
 [ "$MAX_SESSIONS" -le 1 ] || echo "WARNING: MAX_SESSIONS=$MAX_SESSIONS: long parallel requests can crash the model (tested safe: 1)"
-[ "$VISION" = 0 ] || [ "$DRAFT_DEPTH" -gt 0 ] || echo "WARNING: VISION=1 without MTP: an image during or right after a very long request can crash the model (tested safe: with DRAFT_DEPTH=3)"
+[ "$VISION" = 0 ] || [ "$DRAFT_DEPTH" -gt 0 ] || echo "WARNING: VISION=1 without MTP: an image during or right after a very long request can crash the model (only tested with DRAFT_DEPTH=3)"
 [ "$SESSION_CACHE" = auto ] || int SESSION_CACHE "$SESSION_CACHE"
 [ "$MAX_TOKENS" -lt "$CONTEXT" ] || { echo "MAX_TOKENS must be below CONTEXT"; exit 1; }
 
-# Weights: link the two GGUF parts into the package.
+# Weights. Part 2 (the n-gram table) always comes from unsloth's UD-IQ4_XS repo (GGUF_DIR; IQ4_NL, 11.5 GB
+# instead of GSQ's 41 GB BF16 table). Part 1 is GSQ's (GSQ_DIR) or unsloth's (GGUF_DIR).
+src2=Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf
+if [ "$QUANT" = gsq ]; then src1=Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf; name=Qwen4-35B-A3B-GSQ-RCO-IQ3_S
+else src1=Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf; name=Qwen4-35B-A3B-UD-IQ4_XS; fi
 for part in 00001 00002; do
-  f=Qwen4-35B-A3B-UD-IQ4_XS-$part-of-00002.gguf
-  if [ -n "${GGUF_DIR:-}" ]; then
-    [ -f "$GGUF_DIR/$f" ] || { echo "missing $GGUF_DIR/$f (set GGUF_DIR in $conf)"; exit 1; }
-    ln -sfn "$(cd "$GGUF_DIR" && pwd)/$f" "$pkg/parameter/$f"
+  f=$name-$part-of-00002.gguf
+  if [ $part = 00001 ] && [ "$QUANT" = gsq ]; then d=${GSQ_DIR:-}; g=$src1
+  elif [ $part = 00001 ]; then d=${GGUF_DIR:-}; g=$src1; else d=${GGUF_DIR:-}; g=$src2; fi
+  if [ -n "$d" ]; then
+    [ -f "$d/$g" ] || { echo "missing $d/$g (set GSQ_DIR / GGUF_DIR in $conf)"; exit 1; }
+    ln -sfn "$(cd "$d" && pwd)/$g" "$pkg/parameter/$f"
   fi
-  [ -e "$pkg/parameter/$f" ] || { echo "weights not found: set GGUF_DIR in $conf"; exit 1; }
+  [ -e "$pkg/parameter/$f" ] || { echo "weights not found: set GSQ_DIR and GGUF_DIR in $conf"; exit 1; }
 done
 
 # Vision projector: link it into the vision package.
@@ -98,7 +106,7 @@ args=(--device=amdgpu --listen=$HOST:$PORT --model=$pkg/model.json --workers=$WO
       --memory_bytes=$MEMORY_BYTES --pool_backing=elastic
       --state_slab_bytes=$STATE_SLAB --weight_slab_bytes=$WEIGHT_SLAB $EXTRA_ARGS)
 echo "loom-serve ${args[*]}"
-echo "vision $VISION, context $CONTEXT, max_tokens $MAX_TOKENS, sessions $MAX_SESSIONS, pending $PENDING_REQUESTS, saved chats $SESSION_CACHE, draft $DRAFT_DEPTH"
+echo "quant $QUANT, vision $VISION, context $CONTEXT, max_tokens $MAX_TOKENS, sessions $MAX_SESSIONS, pending $PENDING_REQUESTS, saved chats $SESSION_CACHE, draft $DRAFT_DEPTH"
 
 # Watchdog (WATCHDOG=1): restarts loom-serve when its queue is stuck (watchdog.sh; log watchdog.log).
 watchdog(){

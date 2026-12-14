@@ -1,7 +1,7 @@
 #!/bin/bash
 # imgmix.sh NAME BIG... : start the bundle (env: CONTEXT etc.), then for each BIG (tokens): a BIG-token chat, an image 2 s later,
 # a small chat 4 s later, all at once; HEALTH after each (restart when broken). Shows whether an image hangs during a long chat.
-H=$(cd "$(dirname "$0")" && pwd); B=${B:-$H/../bundles/qwen4-35b-gsq-loom}; U=http://127.0.0.1:8160; cd $H
+H=$(cd "$(dirname "$0")" && pwd); B=${B:-$H/../bundles/qwen4-35b-loom}; U=http://127.0.0.1:8160; cd $H
 export WPT=${WPT:-0.4402}
 stopwait(){ $B/stop.sh >/dev/null; for i in $(seq 60); do [ $(cat /sys/class/drm/card1/device/mem_info_vram_used) -lt 300000000 ] && break; sleep 1; done; }
 name=$1; shift

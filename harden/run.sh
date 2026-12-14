@@ -4,7 +4,7 @@ H=$(cd "$(dirname "$0")" && pwd); B=${B:-$H/../bundles/qwen4-35b-loom}; U=http:/
 stopwait(){ $B/stop.sh >/dev/null; for i in $(seq 60); do [ $(cat /sys/class/drm/card1/device/mem_info_vram_used) -lt 300000000 ] && break; sleep 1; done; }
 stopwait; echo "===== $1: $(date +%T)"; $B/start.sh | grep -E "^vision|ready|exited|capped"
 C=$(grep -o 'context [0-9]*' $B/loom-serve.log 2>/dev/null; true)
-CTX=$(python3 -c "import json;print(json.load(open('$B/package$([ "${VISION:-1}" = 0 ] && echo -text)/model.json'))['presets']['chat']['execution']['context_capacity'])")
+CTX=$(python3 -c "import json;print(json.load(open('$B/package-${QUANT:-gsq}$([ "${VISION:-1}" = 0 ] && echo -text)/model.json'))['presets']['chat']['execution']['context_capacity'])")
 python3 adm.py $U $CTX
 cal=$(WPT=0.5 timeout 1200 python3 fill.py $U 20000 1 1 | grep -o "prompt [0-9]*" | grep -o "[0-9]*"); export WPT=$(python3 -c "print(0.5*20000/$cal)"); echo "calibration: $cal tokens for 20000 asked -> WPT $WPT"
 sz(){ echo $1; }

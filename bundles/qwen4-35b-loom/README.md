@@ -1,27 +1,56 @@
-# Qwen4-35B-A3B (UD-IQ4_XS) on loom-serve, MTP + 256k context (crash-tested), RX 7900 XTX
+# Qwen4-35B-A3B on loom-serve, RX 7900 XTX: GSQ IQ3_S (MTP + 512k) or unsloth UD-IQ4_XS
 
-OpenAI-compatible chat server for one 24 GB RX 7900 XTX (gfx1100), with optional image input. It uses a 4-bit KV
-cache and 8-bit sparse-attention keys, so a ~500k-token context fits next to the weights. The defaults are the
-crash-tested setup: image input, MTP speculative decoding with 256k context (192–268 tok/s), one request at a
-time (see "Limits and notes"). `DRAFT_DEPTH=0` trades MTP for 472k context (69–161 tok/s).
+OpenAI-compatible chat server for one 24 GB RX 7900 XTX (gfx1100), with optional image input, for two quants of
+the same model. Pick one with `QUANT` in `server.conf`:
 
-Measured on the RX 7900 XTX (Loom vs llama.cpp ROCm b13034 at 512k context):
+| `QUANT` | Weights | Context (crash-tested) | Decode / prefill (MTP 3) |
+|---|---|---|---|
+| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S, 16.6 GB, ~3.5 bits/weight | **512k with MTP** | 230–290 / 4,160–4,500 tok/s |
+| `iq4xs` | unsloth UD-IQ4_XS, 20.5 GB | 256k with MTP, 472k without | 213–263 / 4,450–4,820 tok/s |
 
-| | Loom | llama.cpp |
+A 4-bit KV cache (~8 KB per token) and 8-bit sparse-attention keys make the long context fit. Defaults: image
+input, MTP depth 3, the tested maximum context, one request at a time. All crash-tested.
+Details for the unsloth quant (its crash tests, MTP measurements, image checks): `README.iq4xs.md`.
+
+## Results (RX 7900 XTX, hrx-loom 0.3.0)
+
+Speed (Loom, MTP 3, interleaved A/B runs; single runs vary by about ±15 %):
+
+| | GSQ IQ3_S (this bundle) | unsloth UD-IQ4_XS bundle |
 |---|---|---|
-| Decode, short / 2k / 32k context | 166 / 151 / 139 tok/s | 57 / 56 / 52 |
-| Prefill 1k / 8k / 32k | 4,576 / 4,685 / 4,348 tok/s | 941 / 1,373 / 1,033 |
-| 518k-token prompt | prefill 2,707 tok/s, decode 69 tok/s, needle recall 6/6 | not measured |
+| Decode, two prompts | 230 / 290 tok/s | 213 / 263 tok/s |
+| Prefill, two prompts | 4,160 / 4,500 tok/s | 4,450 / 4,820 tok/s |
+| ~234k-token prompt | prefill 1,982 tok/s, decode 163 tok/s, recall 6/6 | (256k max with MTP) |
+| ~502k-token prompt | prefill 2,537 tok/s, decode 116 tok/s, recall 6/6 | not possible with MTP |
+| Max context with MTP | **512k** | 256k |
+
+Quality:
+
+| | GSQ IQ3_S | unsloth UD-IQ4_XS |
+|---|---|---|
+| HumanEval (no thinking), llama.cpp | 152/164 (92.7 %) | 150/164 (91.5 %) |
+| HumanEval (no thinking), this Loom bundle | 154/164 (93.9 %) | |
+| HumanEval (thinking, every 4th task), llama.cpp / Loom | 39/41 / 39/41 | 38/41 / – |
+| GSM8K (100 tasks), llama.cpp | 97/100 | 99/100 |
+| Perplexity, English prose (llama.cpp) | 2.94 ± 0.02 | 2.54 ± 0.02 |
+| Perplexity, Python / C code (llama.cpp) | 2.214 / 1.647 | 2.206 / 1.645 |
+
+GSQ is as good as the 4-bit quant on code and slightly worse on general prose. Golden-reference check of the Loom
+port against llama.cpp with the same GGUF: 3 of the prompts differ (moon landing, haiku, Fahrenheit), all at
+near-ties. With `QUANT=iq4xs` there are 4 such prompts.
 
 ## Contents
 
 ```
 start.sh      start the server (reads server.conf)
 stop.sh       stop it
-watchdog.sh   restarts loom-serve if its queue hangs (see "Limits and notes")
+watchdog.sh   restarts loom-serve if its queue hangs (started by start.sh, see "Limits and notes")
 server.conf   all settings
-package/      the Loom model package with image input (VISION=1, the default) (programs, tokenizer, card); start.sh links the weights in
-package-text/ the same model without image input (VISION=0)
+package-gsq/          Loom package, GSQ, with image input (VISION=1, the default); start.sh links the weights in
+package-gsq-text/     the same without image input (VISION=0)
+package-iq4xs/        Loom package, UD-IQ4_XS, with image input
+package-iq4xs-text/   the same without image input
+README.iq4xs.md       detailed notes and test results for QUANT=iq4xs
 qwen4-loom.service   example systemd unit
 ```
 
@@ -33,8 +62,8 @@ qwen4-loom.service   example systemd unit
 - Your user can open the GPU: `/dev/kfd` and `/dev/dri/renderD*` are group `render`, so:
   `sudo usermod -aG render,video $USER`, then log out and back in.
 - Python 3.12 or newer with `venv` (`sudo apt install python3-venv`).
-- About 32 GB of disk for the weights and 16 GB or more of RAM.
-- Nothing else may use the GPU while it runs: the model takes about 25 of the card's 25.75 GB.
+- About 28 GB of disk for the weights and 16 GB or more of RAM.
+- Nothing else may use the GPU while it runs: the model takes about 24.7 of the card's 25.75 GB.
 
 ## 2. Install Loom (hrx-loom 0.3.0)
 
@@ -51,17 +80,17 @@ If the venv lives somewhere else, set `LOOM_VENV` in `server.conf`.
 
 ## 3. Weights
 
-You need both parts of the GGUF in one directory (31.9 GB):
+Part 2 of both quants is the n-gram table. Both quants use unsloth's IQ4_NL copy of it (GSQ's own part 2 is
+the same table in BF16, 41 GB, which doesn't fit). Part 1 (the model, with the MTP head) depends on `QUANT`:
 
-| File | Bytes |
-|---|---|
-| `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf` | 20,516,282,464 |
-| `Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf` | 11,520,258,240 |
+| File | Directory setting | Bytes |
+|---|---|---|
+| `Qwen4-35B-A3B-GSQ-RCO-IQ3_S-00001-of-00002.gguf` (ISTA-DASLab, only `QUANT=gsq`) | `GSQ_DIR` | 16,613,949,728 |
+| `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf` (unsloth, only `QUANT=iq4xs`) | `GGUF_DIR` | 20,516,282,464 |
+| `Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf` (unsloth, both) | `GGUF_DIR` | 11,520,258,240 |
+| `mmproj-BF16.gguf` (unsloth, only for VISION=1) | `MMPROJ` (file) | 902,822,144 |
 
-For images (VISION=1) you also need the vision projector `mmproj-BF16.gguf` (902,822,144 bytes, from the same unsloth repo).
-
-Copy them from the old machine (`/srv/models/qwen4-35b/UD-IQ4_XS/` and `/srv/models/qwen4-35b/mmproj-BF16.gguf`)
-and set `GGUF_DIR` and `MMPROJ` in `server.conf`. `start.sh` symlinks them into the package.
+`start.sh` symlinks them into the package under the names the package expects. GSQ's part 2 is not needed.
 
 ## 4. Configure
 
@@ -69,23 +98,24 @@ Edit `server.conf`. Every setting is commented there. The common ones:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `GGUF_DIR` | /srv/models/qwen4-35b/UD-IQ4_XS | weights directory |
+| `QUANT` | gsq | `gsq` or `iq4xs` (see top) |
+| `GSQ_DIR` / `GGUF_DIR` / `MMPROJ` | see server.conf | weights (see 3.) |
 | `LOOM_VENV` | ~/loom/.venv | venv with hrx-loom |
-| `VISION` / `MMPROJ` | 1 / /srv/models/qwen4-35b/mmproj-BF16.gguf | image input on/off (tested with MTP; not crash-safe at 472k without MTP), projector file |
+| `VISION` | 1 | image input on/off (gsq: crash-tested at 512k with MTP; iq4xs: with MTP at 256k, use 0 without MTP) |
 | `HOST` / `PORT` | 127.0.0.1 / 8160 | listen address (`0.0.0.0` = LAN, no authentication) |
-| `CONTEXT` | 483328 | context window, multiple of 16; capped at 483328 (crash-tested), 262144 with MTP |
+| `CONTEXT` | max | context window, multiple of 16; `max` = tested limit (gsq 524288; iq4xs 262144 with MTP, 483328 without) |
 | `MAX_TOKENS` | 4096 | default output limit when a request sets none |
 | `MAX_SESSIONS` / `PENDING_REQUESTS` | 1 / 64 | requests running at once (others queue) / queue length; >1 is not crash-safe |
-| `MEMORY_BYTES` | 25100000000 | GPU memory budget; tested value, don't raise |
+| `MEMORY_BYTES` | auto | GPU memory budget; `auto` = tested value (24.5 GB; iq4xs without MTP 25.1 GB), capped there |
 | `SESSION_CACHE` | 4 | idle chats that keep their processed context (`auto` = Loom default) |
-| `DRAFT_DEPTH` | 3 | MTP speculative decoding (1–3): ~1.8× faster decode, 256k context max; 0 = off, 472k context |
+| `DRAFT_DEPTH` | 3 | MTP speculative decoding (1–3); 0 = off |
+| `WATCHDOG` / `WATCHDOG_STUCK` | 1 / 120 | restart loom-serve when the queue hangs for this many seconds |
 | `WORKERS` | 8 | CPU worker threads |
 | `EXTRA_ARGS` | empty | any other `loom-serve` flags, passed through |
 
-Any setting can also be set for one run from the environment, e.g. `PORT=9000 CONTEXT=131072 ./start.sh`,
+Any setting can also be set for one run from the environment, e.g. `QUANT=iq4xs DRAFT_DEPTH=0 VISION=0 ./start.sh`,
 or from another file: `CONFIG=/etc/qwen4.conf ./start.sh`.
-
-`CONTEXT`, `MAX_TOKENS`, `MAX_SESSIONS` and `PENDING_REQUESTS` are written into `package/model.json`
+`CONTEXT`, `MAX_TOKENS`, `MAX_SESSIONS` and `PENDING_REQUESTS` are written into `package-*/model.json`
 at every start. Don't edit them there.
 
 ## 5. Start, test, stop
@@ -125,58 +155,42 @@ sudo systemctl enable --now qwen4-loom
 journalctl -u qwen4-loom -f
 ```
 
+Under systemd the watchdog runs in the foreground mode: on a hang it ends loom-serve and systemd
+(`Restart=always`) starts it again.
+
 ## Limits and notes
 
-- **Crash safety (Loom 0.3.0).** Loom can admit a request near the memory limit and then lose the model
-  weights: from then on every request gets HTTP 503 "model residency is waiting for capacity" until a
-  restart (`./stop.sh && ./start.sh`). Tested on the RX 7900 XTX:
+- **Crash tests, `QUANT=gsq` (Loom 0.3.0, `MAX_SESSIONS=1`, 512k, MTP 3), all passed** (iq4xs: `README.iq4xs.md`):
 
-  | Setup | Result |
-  |---|---|
-  | text, 472k–480k cap, `MAX_SESSIONS=1` | passed: 3 normal chats, then one at the limit (~485k), then two at the limit sent at once, twice |
-  | text, MTP 256k, `MAX_SESSIONS=1` | passed, same test (~258k) |
-  | text, 512k cap | crashed: a ~509k request after other chats (a 514k request on a fresh server passed) |
-  | several long requests running at once (`MAX_SESSIONS` 32) | crashed when together near the limit (e.g. 2 × 232k) |
-  | images with MTP 256k, `MAX_SESSIONS=1` | passed: images between 30k chats, an image right after a 257k/261k chat, an image sent during a 195k prefill (it waits, then answers) |
-  | images without MTP (`VISION=1`, 466k–512k) | an image during or right after a ~450k+ request crashed or hung the server |
-  | memory budget 24.0–24.6 GB | crashed near the admitted limit; 25.1 GB is the only safe value |
+  | Test | Vision build | Text build |
+  |---|---|---|
+  | two ~508k–517k requests back to back | passed | passed |
+  | 518k–520k request after other chats | passed | passed |
+  | two images right after a 512k request | passed (VRAM 23.8 → 24.7 GB) | – |
+  | request longer than the context | HTTP 400, server stays up | HTTP 400 |
+  | 505k chat + small chat + image at once | passed (the others wait, then answer) | – |
+  | switching between two 40k–70k chats | passed | passed |
+  | 3 × 30k chats, then 2 × 510k | passed (VRAM max 25.15 GB) | passed |
 
-  So the defaults are images on, MTP with 256k context and one request at a time (`DRAFT_DEPTH=0`: 472k, then
-  better `VISION=0`); `start.sh` caps the
-  context and warns when `MAX_SESSIONS` > 1, or `VISION=1` without MTP. One earlier MTP run with three
-  requests at once (long chat + image + small chat) hung the server, so this is tested, not guaranteed. Requests longer than the context are refused
-  with HTTP 400 "input exceeds the available context size". With `MAX_SESSIONS=1` other requests wait in
-  the queue, so a short chat sent during a long prefill starts only after it.
 - **Known Loom 0.3.0 bug: the queue can hang.** While a long request runs, if an image request is queued
-  *before* a text request, both wait forever (0 active, 2 queued, GPU idle). It depends on the order, not on
-  context size or memory (reproduced at 150k with 256k context). Image alone, or text first, works. The
-  **watchdog** (`WATCHDOG=1` in server.conf, default) restarts loom-serve when requests have waited over
-  `WATCHDOG_STUCK` (120) s with nothing running; the waiting requests fail and must be resent, saved chats
-  are lost. Log: `watchdog.log`. Under systemd it ends loom-serve and `Restart=always` brings it back.
-- **Memory headroom is small.** A 518k-token prompt peaked at 25.66 of 25.75 GB VRAM.
-- **Images (`VISION=1`) are loaded on demand.** The projector and image encoder stay out of VRAM until the first
-  image request (that request takes a few seconds longer). Then they hold about 1.9 GB. When a long text request
-  needs that memory, the server evicts them, and the next image request loads them again (about 8 s).
-  Images in normal chats work, but see "Crash safety": not with very long requests around them.
-- **Image size:** large pictures are scaled down. A 3000×2000 photo becomes about 4,000 prompt tokens,
-  and small ones a few hundred. An image request sent during a long prefill waits until the prefill is done.
-- **Speculative decoding (MTP), `DRAFT_DEPTH=3` recommended:** with the updated MTP weights (unsloth, Dec 7;
-  sha256 of part 1 `9ac1d6d2…`), decode is 1.8× faster at 2k context (268 vs 150 tok/s) and 2× faster at 255k
-  (192 vs 98 tok/s). Depth 1: 218 tok/s, depth 2: 238 tok/s at 2k. The output is the same (golden, consistency
-  and image checks give the same results as without MTP). The drafter needs about 2.5 GB more VRAM, so `start.sh` caps the context at 256k
-  (262,144) and the memory budget at 24.5 GB. Those are the tested limits: a ~270k request at that budget crashed
-  the model until restart; up to 258k passed the crash test above. With the older part 1 (before Dec 7) depth 1 is best (≈220 tok/s).
-- **DFlash2 drafter: doesn't work yet.** The DFlash2 drafter from the same repo builds, but drafting with it
-  changes the output into nonsense in Loom 0.3.0 with this model, so it isn't included.
-- **Known Loom 0.3.0 bug: images in long chats.** If a conversation is resumed from a saved snapshot (another
-  chat was used in between, or the client dropped the reasoning text), a request that adds an image re-reads
-  the whole conversation (about 3 minutes at 500k). Text follow-ups aren't affected. Workaround: send images
-  in a separate short chat. Details: `loom-bug-prefix-cache-media.md` (one-line fix in Loom's runtime).
-- **Image correctness:** 6 test images (shapes, chart, text, photo, tall, wide) were compared token by token
-  with llama.cpp using the same projector. 5 match up to near-ties. In the tall image, the 4-bit KV cache changes
-  the phrasing at token 5, though the answer is still correct. With a 16-bit KV cache all 6 match.
-  llama.cpp's own 4-bit KV (`-ctk q4_0`) changes that answer already at the first word.
-- **Correctness:** checked against llama.cpp. The golden-reference check passes, outputs are
-  identical for repeated, concurrent and cached-prefix requests, and the 518k needle recall is 6/6.
-  The 4 prompts where Loom differs from llama.cpp's stored reference are ones where llama.cpp's
-  own re-run also differs from that reference.
+  *before* a text request, both wait forever (status: 0 active, 2 queued, GPU idle). It does not depend on
+  context size or memory: it also happens at 256k and with `QUANT=iq4xs`. Image alone, or text first
+  and then the image, works. The **watchdog** (`WATCHDOG=1`, default) detects this (requests waiting over
+  120 s with nothing running) and restarts loom-serve. The waiting requests then fail and must be resent;
+  saved chats are lost, so the next message re-reads its history. In the test, the restart happened about
+  25 s after the long request finished. Log: `watchdog.log`.
+- **Context limits don't avoid it.** It's the order of requests, not their size, that triggers it. A lower
+  context limit in the client (e.g. Open WebUI auto-compact) changes nothing about the bug; the full 512k
+  can be used with or without images.
+- **Memory (gsq):** at 512k the vision build uses 23.8 GB before the first image and 24.7 GB after (projector about
+  0.9 GB, of the card's 25.75 GB). The text build doesn't get more context; the 0.9 GB only go to saved chats.
+  Saved chats (`SESSION_CACHE`) and the prefix cache are evicted when a long request needs the memory;
+  that only costs a re-read of the history, never lost content.
+- **Images in long chats:** a Loom bug (`loom-bug-prefix-cache-media.md`): an image added to a conversation that is
+  resumed from a saved snapshot re-reads the whole conversation (about 3–4 minutes at 500k). Send images in a
+  separate short chat if that matters.
+- **Video is not supported** by Loom 0.3.0 (images only).
+- **Kit changes:** the package needed changes to the loom-port-llm kit: IQ-format integer dot kernels
+  (IQ1_M, IQ2_XXS/XS/S, IQ3_XXS/S), a native IQ3_S prefill decoder, and a tokenizer fix that keeps
+  `<think>` and `<tool_call>` as text tokens (otherwise `reasoning_content` and `tool_calls` stay empty).
+  The tokenizers in all four packages already contain that fix.

@@ -3,7 +3,7 @@
 H=$(cd "$(dirname "$0")" && pwd); B=${B:-$H/../bundles/qwen4-35b-loom}; U=http://127.0.0.1:8160; cd $H
 stopwait(){ $B/stop.sh >/dev/null; for i in $(seq 60); do [ $(cat /sys/class/drm/card1/device/mem_info_vram_used) -lt 300000000 ] && break; sleep 1; done; }
 stopwait; echo "===== $1: $(date +%T)"; VISION=0 $B/start.sh | grep -E "^vision|exited|capped"
-CTX=$(python3 -c "import json;print(json.load(open('$B/package-text/model.json'))['presets']['chat']['execution']['context_capacity'])")
+CTX=$(python3 -c "import json;print(json.load(open('$B/package-${QUANT:-gsq}-text/model.json'))['presets']['chat']['execution']['context_capacity'])")
 cal=$(WPT=0.5 timeout 600 python3 fill.py $U 20000 1 1 | grep -o "prompt [0-9]*" | grep -o "[0-9]*"); export WPT=$(python3 -c "print(0.5*20000/$cal)")
 fail=0
 chk(){ h=$(timeout 150 $H/health.sh | tr '\n' ' '); echo "   -> ${h:-HEALTH BROKEN (no answer)}"; grep -q "HEALTH ok" <<<"$h" || { fail=1; stopwait; VISION=0 $B/start.sh >/dev/null; }; }

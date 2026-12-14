@@ -2,7 +2,7 @@
 #   sudo cp qwen4-loom.service /etc/systemd/system/ && sudo systemctl daemon-reload
 #   sudo systemctl enable --now qwen4-loom
 [Unit]
-Description=Qwen4-35B-A3B on loom-serve (512k context)
+Description=Qwen4-35B-A3B on loom-serve (Loom 0.3.0)
 After=network-online.target
 Wants=network-online.target
 # The GPU fits only one big model: don't run it together with llama-server.

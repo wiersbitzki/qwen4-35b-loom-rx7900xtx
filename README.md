@@ -4,17 +4,19 @@ Ready-to-run [Loom](https://github.com/ROCm/hrx-system) (`hrx-loom` 0.3.0, `loom
 Qwen4-35B-A3B on one 24 GB Radeon RX 7900 XTX (gfx1100), plus the changes to the
 [loom-skills](https://github.com/loom-fun/loom-skills) `loom-port-llm` starter kit needed to build them.
 
-| Bundle | Weights | Context with MTP | Decode (short) | Image input |
+One bundle, [`bundles/qwen4-35b-loom`](bundles/qwen4-35b-loom), serves either quant (`QUANT=` in `server.conf`):
+
+| `QUANT` | Weights | Context with MTP | Decode (short) | Image input |
 |---|---|---|---|---|
-| [`bundles/qwen4-35b-gsq-loom`](bundles/qwen4-35b-gsq-loom) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB) + unsloth n-gram table (IQ4_NL) | **512k** | 230–290 tok/s | yes |
-| [`bundles/qwen4-35b-loom`](bundles/qwen4-35b-loom) | unsloth UD-IQ4_XS (20.5 GB) | 256k (472k without MTP) | 213–268 tok/s | yes |
+| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB) + unsloth n-gram table (IQ4_NL) | **512k** | 230–290 tok/s | yes |
+| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) | 256k (472k without MTP) | 213–263 tok/s | yes |
 
-Each bundle has its own README: install, weights, settings, crash-test results and known limits.
-The bundles contain no weights; `start.sh` links them in from the GGUF files you download.
+Its README covers install, weights, settings, crash-test results and known limits.
+The bundle contains no weights; `start.sh` links them in from the GGUF files you download.
 
-## Results (GSQ bundle)
+## Results (QUANT=gsq)
 
-- **Speed** (interleaved A/B against the unsloth bundle, MTP depth 3): decode 230 / 290 tok/s (unsloth 213 / 263),
+- **Speed** (interleaved A/B against `QUANT=iq4xs`, MTP depth 3): decode 230 / 290 tok/s (unsloth 213 / 263),
   prefill 4,160 / 4,500 tok/s (unsloth 4,450 / 4,820). At a 502k-token prompt: prefill 2,537 tok/s, decode 116 tok/s.
 - **Long context:** needle recall 6/6 at ~234k and ~502k tokens.
 - **Quality:**
@@ -50,7 +52,7 @@ with the Loom Claude Code plugin in December 2026; `patch -p1 < loom-port-llm-st
 ## Layout
 
 ```
-bundles/       the two ready-to-run bundles (without weights)
+bundles/       the ready-to-run bundle for both quants (without weights)
 kit/           starter-kit patch, the IQ decoder generator gen_iq.py, unit tests for the decoders
 scripts/       build.sh, mk.sh (build + 4-bit KV + MTP depth), mkgsq.sh (optimized GSQ build), kvq.py (4-bit KV rewrite)
 configs/       the model configs the packages were built from (text and vision; unsloth and GSQ)
@@ -63,7 +65,7 @@ issues/        draft upstream issues: queue stall with images, tokenizer special
 
 Needs hrx-loom 0.3.0, a loom-skills checkout with the patched starter, and the tools venv of the Loom skills
 (`gguf` Python module). The scripts expect a work directory with `skills/` (loom-skills), the config files,
-`tok/tokenizer.json` (the fixed tokenizer, e.g. from a bundle's `package/`) and the GGUF linked as in the config:
+`tok/tokenizer.json` (the fixed tokenizer, e.g. from `bundles/qwen4-35b-loom/package-gsq/`) and the GGUF linked as in the config:
 
 ```bash
 export WORK=/path/to/workdir LOOM_PY=$HOME/loom/.tools/bin/python
@@ -74,7 +76,7 @@ scripts/mkgsq.sh $WORK/pkg_gsq_text                             # text-only pack
 ## Known Loom 0.3.0 issues
 
 - **Queue stall:** while a long request runs, an image request queued before a text request makes both wait
-  forever. Both bundles ship a watchdog that restarts `loom-serve` when this happens
+  forever. The bundle ships a watchdog that restarts `loom-serve` when this happens
   (details and repro: `issues/ISSUE_loom_queue_stall_image.md`).
 - **Prefix cache with images:** adding an image to a resumed long chat re-reads the whole chat
   (`issues/loom-bug-prefix-cache-media.md`).
@@ -82,5 +84,5 @@ scripts/mkgsq.sh $WORK/pkg_gsq_text                             # text-only pack
 ## Licenses
 
 The kit patch modifies MIT-licensed code from loom-skills (`LICENSE.loom-skills`). The tokenizer files in the
-bundles come from Qwen4-35B-A3B (see its model license). Model weights are not included; see the ISTA-DASLab and
+bundle come from Qwen4-35B-A3B (see its model license). Model weights are not included; see the ISTA-DASLab and
 unsloth model pages for theirs.
