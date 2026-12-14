@@ -27,7 +27,7 @@ for k in "${!override[@]}"; do printf -v "$k" '%s' "${override[$k]}"; done
 : "${WATCHDOG:=1}" "${VISION:=1}" "${MMPROJ:=}" "${EXTRA_ARGS:=}" "${LOG_FILE:=./loom-serve.log}" "${PID_FILE:=./loom-serve.pid}"
 
 serve=$LOOM_VENV/bin/loom-serve
-[ -x "$serve" ] || { echo "loom-serve not found in $LOOM_VENV (README.md step 2)"; exit 1; }
+[ -x "$serve" ] || { echo "loom-serve not found in $LOOM_VENV (see README.md, step 2: Install Loom)"; exit 1; }
 
 case "$QUANT" in gsq|iq4xs) ;; *) echo "QUANT must be gsq or iq4xs"; exit 1 ;; esac
 [[ $DRAFT_DEPTH =~ ^[0-3]$ ]] || { echo "DRAFT_DEPTH must be 0-3"; exit 1; }
