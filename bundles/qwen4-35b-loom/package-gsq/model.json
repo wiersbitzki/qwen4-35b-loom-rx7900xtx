@@ -86,13 +86,12 @@
    "programs": "source",
    "execution": {
     "rows": 1,
-    "context_capacity": 524288,
+    "context_capacity": 786432,
     "prefill_capacity": 512,
     "max_tokens": 4096,
     "draft_depth": 3,
-    "max_sessions": 1,
-    "pending_requests": 64,
-    "session_cache_capacity": 4
+    "max_sessions": 32,
+    "pending_requests": 64
    }
   }
  }

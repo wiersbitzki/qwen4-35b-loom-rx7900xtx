@@ -14,3 +14,4 @@ for round in 1 2; do
 done
 echo " switching chats (A 60k, B 60k, back to A)"; timeout 1500 python3 resume.py $U 60000 | sed 's/^/   /'; chk
 [ $fail = 0 ] && echo "RESULT $1: PASS" || echo "RESULT $1: FAIL"
+stopwait

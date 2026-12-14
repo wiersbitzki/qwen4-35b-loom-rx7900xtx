@@ -165,7 +165,7 @@ func.def inline @g_kv_offset(%origins: buffer, %row: index, %position: index, %b
   %record_stride = index.constant 40 : offset
   %position_bytes = index.constant 288 : offset
   %bounded_row = index.assume %row [range(%row, 0, 2147483646)] : index
-  %bounded_position = index.assume %position [range(%position, 0, 524287)] : index
+  %bounded_position = index.assume %position [range(%position, 0, 786431)] : index
   %record_offset = index.scale %bounded_row, %record_stride : index, offset -> offset
   %records = buffer.view %origins[%record_offset] : buffer -> view<5xi64>
   %map64 = view.load %records[4] : view<5xi64> -> i64
@@ -3531,7 +3531,7 @@ func.def inline @qsa_physical_slot(%origins: buffer, %row: index, %position: ind
   %c16 = index.constant 16 : index
   %record_stride = index.constant 40 : offset
   %bounded_row = index.assume %row [range(%row, 0, 2147483646)] : index
-  %bounded_position = index.assume %position [range(%position, 0, 524287)] : index
+  %bounded_position = index.assume %position [range(%position, 0, 786431)] : index
   %record_offset = index.scale %bounded_row, %record_stride : index, offset -> offset
   %records = buffer.view %origins[%record_offset] : buffer -> view<5xi64>
   %map64 = view.load %records[4] : view<5xi64> -> i64
@@ -3913,7 +3913,7 @@ func.def inline @qsa35_histogram_threshold(%source: buffer, %origin: offset, %ca
     func.call @qsa35_histogram_candidates(%source, %origin, %capacity, %complete, %candidates, %state, %threads, %prefix, %prefix_mask) : (buffer, offset, index, index, buffer, buffer, index, i32, i32)
   }
   %count_value = index.cast %count : i32 to index
-  %candidate_count = index.assume %count_value [range(%count_value, 1, 131072)] : index
+  %candidate_count = index.assume %count_value [range(%count_value, 1, 196608)] : index
   %bits_value = index.cast %bits_word : i32 to index
   %bits = index.assume %bits_value [range(%bits_value, 14, 20)] : index
   %unused_bits, %threshold, %remaining, %unused_count = scf.while(%before_bits = %bits : index, %before_prefix = %prefix : i32, %before_rank = %rank : i32, %before_count = %count : i32) -> (index, i32, i32, i32) {
@@ -5531,7 +5531,7 @@ kernel.def export("qsa_attend_tiles") @qsa_attend_tiles(%tokens: index) {
 } launch(%tokens_arg: index, %layer_arg: index, %sliding: i32, %context_arg: index, %pool_arg: index, %q: buffer, %gate: buffer, %info: buffer, %tiles: buffer, %ulist: buffer, %origins: buffer, %arena: buffer, %out: buffer) {
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 16, 8192), multiple_of(%tokens_arg, 16)] : index
   %layer = index.assume %layer_arg [range(%layer_arg, 0, 39)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %origin = index.constant 0 : offset
   %c0 = index.constant 0 : index
@@ -5590,7 +5590,7 @@ kernel.def export("qsa_attend_tiles") @qsa_attend_tiles(%tokens: index) {
   %dim_half = index.rem %wave, %c2 : index
   %row_bound = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
   %row = index.cast %row_bound : i32 to index
-  %pos0_bound = scalar.assume %pos0_32 [range(%pos0_32, 0, 524272)] : i32
+  %pos0_bound = scalar.assume %pos0_32 [range(%pos0_32, 0, 786416)] : i32
   %pos0 = index.cast %pos0_bound : i32 to index
   %pos_last = index.add %pos0, %c15 : index
   %padded = index.add %context, %c15 : index
@@ -5608,7 +5608,7 @@ kernel.def export("qsa_attend_tiles") @qsa_attend_tiles(%tokens: index) {
   %key_low = index.mul %key_low_page, %c16 : index
   %key_span = index.sub %pos_last, %key_low : index
   %key_count_value = index.add %key_span, %c1 : index
-  %key_count = index.assume %key_count_value [range(%key_count_value, 1, 524288)] : index
+  %key_count = index.assume %key_count_value [range(%key_count_value, 1, 786432)] : index
   %ckt_less = index.constant 31 : index
   %ckt = index.constant 32 : index
   %key_tiles_round = index.add %key_count, %ckt_less : index
@@ -5766,7 +5766,7 @@ kernel.def export("qsa_attend_tiles") @qsa_attend_tiles(%tokens: index) {
       %qsa_ue1 = index.add %qsa_ue, %c1 : index
       %qsa_ub32 = view.load %ul_view[%tile, %qsa_ue] : view<[%tile_count]x16418xi32> -> i32
       %qsa_um32 = view.load %ul_view[%tile, %qsa_ue1] : view<[%tile_count]x16418xi32> -> i32
-      %qsa_ub_b = scalar.assume %qsa_ub32 [range(%qsa_ub32, 0, 131071)] : i32
+      %qsa_ub_b = scalar.assume %qsa_ub32 [range(%qsa_ub32, 0, 196607)] : i32
       %qsa_ub = index.cast %qsa_ub_b : i32 to index
       %qsa_mem = index.rem %st_key, %c4q : index
       %key_pos = index.madd %qsa_ub, %c4q, %qsa_mem : index
@@ -5780,7 +5780,7 @@ kernel.def export("qsa_attend_tiles") @qsa_attend_tiles(%tokens: index) {
         view.store %qsa_mk, %kpm_view[%c1, %st_key] : i32, view<2x32xi32>
       }
       %kvals, %vvals = scf.if %key_valid -> (vector<32xf16>, vector<32xf16>) {
-        %kp = index.assume %key_pos [range(%key_pos, 0, 524287)] : index
+        %kp = index.assume %key_pos [range(%key_pos, 0, 786431)] : index
         %k_offset = func.call @qsa_kv_offset(%origins, %row, %kp, %blocks, %k_plane, %pool) : (buffer, index, index, index, index, index) -> (offset)
         %v_offset = index.add %k_offset, %v_plane_delta : offset
         %kh_w = index.constant 32 : index
@@ -41479,7 +41479,7 @@ kernel.def export("g_attention_flash2") @g_attention_flash2(%tokens: index) {
 } launch(%tokens_arg: index, %layer_arg: index, %sliding: i32, %context_arg: index, %pool_arg: index, %q: buffer, %gate: buffer, %info: buffer, %tiles: buffer, %origins: buffer, %arena: buffer, %out: buffer) {
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 16, 8192), multiple_of(%tokens_arg, 16)] : index
   %layer = index.assume %layer_arg [range(%layer_arg, 0, 39)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %origin = index.constant 0 : offset
   %c0 = index.constant 0 : index
@@ -41533,7 +41533,7 @@ kernel.def export("g_attention_flash2") @g_attention_flash2(%tokens: index) {
   %dim_half = index.rem %wave, %c2 : index
   %row_bound = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
   %row = index.cast %row_bound : i32 to index
-  %pos0_bound = scalar.assume %pos0_32 [range(%pos0_32, 0, 524272)] : i32
+  %pos0_bound = scalar.assume %pos0_32 [range(%pos0_32, 0, 786416)] : i32
   %pos0 = index.cast %pos0_bound : i32 to index
   %pos_last = index.add %pos0, %c15 : index
   %padded = index.add %context, %c15 : index
@@ -41551,7 +41551,7 @@ kernel.def export("g_attention_flash2") @g_attention_flash2(%tokens: index) {
   %key_low = index.mul %key_low_page, %c16 : index
   %key_span = index.sub %pos_last, %key_low : index
   %key_count_value = index.add %key_span, %c1 : index
-  %key_count = index.assume %key_count_value [range(%key_count_value, 1, 524288)] : index
+  %key_count = index.assume %key_count_value [range(%key_count_value, 1, 786432)] : index
   %ckt_less = index.constant 15 : index
   %ckt = index.constant 16 : index
   %key_tiles_round = index.add %key_count, %ckt_less : index
@@ -41679,7 +41679,7 @@ kernel.def export("g_attention_flash2") @g_attention_flash2(%tokens: index) {
       %key_pos = index.add %tile_first, %st_key : index
       %key_valid = index.cmp ule, %key_pos, %pos_last : index
       %kvals, %vvals = scf.if %key_valid -> (vector<8xf16>, vector<8xf16>) {
-        %kp = index.assume %key_pos [range(%key_pos, 0, 524287)] : index
+        %kp = index.assume %key_pos [range(%key_pos, 0, 786431)] : index
         %k_offset = func.call @g_kv_offset(%origins, %row, %kp, %blocks, %k_plane, %pool) : (buffer, index, index, index, index, index) -> (offset)
         %v_offset = index.add %k_offset, %v_plane_delta : offset
         %kh_w = index.constant 8 : index
@@ -41991,7 +41991,7 @@ kernel.def export("g_attention_flash2") @g_attention_flash2(%tokens: index) {
       %key_pos_pt = index.add %tile_first_pt, %st_key : index
       %key_valid_pt = index.cmp ule, %key_pos_pt, %pos_last : index
       %kvals_pt, %vvals_pt = scf.if %key_valid_pt -> (vector<8xf16>, vector<8xf16>) {
-        %kp_pt = index.assume %key_pos_pt [range(%key_pos_pt, 0, 524287)] : index
+        %kp_pt = index.assume %key_pos_pt [range(%key_pos_pt, 0, 786431)] : index
         %k_offset_pt = func.call @g_kv_offset(%origins, %row, %kp_pt, %blocks, %k_plane, %pool) : (buffer, index, index, index, index, index) -> (offset)
         %v_offset_pt = index.add %k_offset_pt, %v_plane_delta : offset
         %kh_pt_w = index.constant 8 : index
@@ -80783,7 +80783,7 @@ kernel.def export("g_qk_rope_store") @g_qk_rope_store(%tokens: index) {
 } launch(%tokens_arg: index, %layer_arg: index, %rope: i32, %context_arg: index, %pool_arg: index, %q: buffer, %k: buffer, %v: buffer, %q_norm: buffer, %k_norm: buffer, %info: buffer, %origins: buffer, %arena: buffer) {
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
   %layer = index.assume %layer_arg [range(%layer_arg, 0, 39)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %token_id = kernel.workgroup.id<x> : index
   %token = index.assume %token_id [lt(%token_id, %tokens)] : index
@@ -81093,7 +81093,7 @@ kernel.def export("g_qk_rope_store") @g_qk_rope_store(%tokens: index) {
         %kh = index.assume %kvh_value [range(%kvh_value, 0, 1)] : index
         %row_bound = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
         %row = index.cast %row_bound : i32 to index
-        %position_bound = scalar.assume %position_low [range(%position_low, 0, 524287)] : i32
+        %position_bound = scalar.assume %position_low [range(%position_low, 0, 786431)] : i32
         %position = index.cast %position_bound : i32 to index
         %padded = index.add %context, %c15 : index
         %blocks = index.div %padded, %c16 : index
@@ -81196,7 +81196,7 @@ kernel.def export("g_qk_rope_store_qg") @g_qk_rope_store_qg(%tokens: index) {
 } launch(%tokens_arg: index, %layer_arg: index, %rope: i32, %context_arg: index, %pool_arg: index, %qg: buffer, %q: buffer, %gate: buffer, %k: buffer, %v: buffer, %q_norm: buffer, %k_norm: buffer, %info: buffer, %origins: buffer, %arena: buffer) {
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
   %layer = index.assume %layer_arg [range(%layer_arg, 0, 39)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %token_id = kernel.workgroup.id<x> : index
   %token = index.assume %token_id [lt(%token_id, %tokens)] : index
@@ -81524,7 +81524,7 @@ kernel.def export("g_qk_rope_store_qg") @g_qk_rope_store_qg(%tokens: index) {
         %kh = index.assume %kvh_value [range(%kvh_value, 0, 1)] : index
         %row_bound = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
         %row = index.cast %row_bound : i32 to index
-        %position_bound = scalar.assume %position_low [range(%position_low, 0, 524287)] : i32
+        %position_bound = scalar.assume %position_low [range(%position_low, 0, 786431)] : i32
         %position = index.cast %position_bound : i32 to index
         %padded = index.add %context, %c15 : index
         %blocks = index.div %padded, %c16 : index
@@ -81630,7 +81630,7 @@ kernel.def export("g_attention_split") @g_attention_split(%tokens: index) {
 } launch(%tokens_arg: index, %layer_arg: index, %sliding: i32, %context_arg: index, %pool_arg: index, %q: buffer, %info: buffer, %origins: buffer, %arena: buffer, %part_acc: buffer, %part_ml: buffer) {
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
   %layer = index.assume %layer_arg [range(%layer_arg, 0, 51)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %token_id = kernel.workgroup.id<x> : index
   %token = index.assume %token_id [lt(%token_id, %tokens)] : index
@@ -81714,7 +81714,7 @@ kernel.def export("g_attention_split") @g_attention_split(%tokens: index) {
   scf.if %live {
     %row_bound = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
     %row = index.cast %row_bound : i32 to index
-    %position_bound = scalar.assume %position32 [range(%position32, 0, 524287)] : i32
+    %position_bound = scalar.assume %position32 [range(%position32, 0, 786431)] : i32
     %position = index.cast %position_bound : i32 to index
     %padded = index.add %context, %c15 : index
     %blocks = index.div %padded, %c16 : index
@@ -81730,7 +81730,7 @@ kernel.def export("g_attention_split") @g_attention_split(%tokens: index) {
     %window_low = scf.select %use_window, %window_start, %c0 : index
     %end = index.add %position, %c1 : index
     %visible_value = index.sub %end, %window_low : index
-    %visible = index.assume %visible_value [range(%visible_value, 1, 524288)] : index
+    %visible = index.assume %visible_value [range(%visible_value, 1, 786432)] : index
     %s_eff = func.call @g_split_count(%visible) : (index) -> (index)
     %cgqa = index.constant 4096 : index
     %use_gqa = index.cmp uge, %visible, %cgqa : index
@@ -83553,7 +83553,7 @@ kernel.def export("g_attention_combine") @g_attention_combine(%tokens: index) {
   scf.if %needed {
   scf.if %live {
     %position32 = view.load %info_view[%token, 1] : view<[%tokens]x4xi32> -> i32
-    %position_bound = scalar.assume %position32 [range(%position32, 0, 524287)] : i32
+    %position_bound = scalar.assume %position32 [range(%position32, 0, 786431)] : i32
     %position = index.cast %position_bound : i32 to index
     %window = index.constant 262144 : index
     %window_less = index.constant 262143 : index
@@ -83564,7 +83564,7 @@ kernel.def export("g_attention_combine") @g_attention_combine(%tokens: index) {
     %window_low = scf.select %use_window, %window_start, %c0 : index
     %end = index.add %position, %c1 : index
     %visible_value = index.sub %end, %window_low : index
-    %visible = index.assume %visible_value [range(%visible_value, 1, 524288)] : index
+    %visible = index.assume %visible_value [range(%visible_value, 1, 786432)] : index
     %s_eff = func.call @g_split_count(%visible) : (index) -> (index)
     %ml_view = buffer.view %part_ml[%zero] : buffer -> view<[%tokens]x16x64x2xf32>
     %acc_view = buffer.view %part_acc[%zero] : buffer -> view<[%tokens]x16x64x32x8xf32>
@@ -83618,7 +83618,7 @@ kernel.def export("g16_attention_split_listed") @g16_attention_split_listed(%cou
 } launch(%tokens_arg: index, %list: buffer, %layer_arg: index, %sliding: i32, %context_arg: index, %pool_arg: index, %q: buffer, %info: buffer, %origins: buffer, %arena: buffer, %part_acc: buffer, %part_ml: buffer) {
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
   %layer = index.assume %layer_arg [range(%layer_arg, 0, 51)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %slot = kernel.workgroup.id<x> : index
   %zero_l = index.constant 0 : offset
@@ -83708,7 +83708,7 @@ kernel.def export("g16_attention_split_listed") @g16_attention_split_listed(%cou
   scf.if %live {
     %row_bound = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
     %row = index.cast %row_bound : i32 to index
-    %position_bound = scalar.assume %position32 [range(%position32, 0, 524287)] : i32
+    %position_bound = scalar.assume %position32 [range(%position32, 0, 786431)] : i32
     %position = index.cast %position_bound : i32 to index
     %padded = index.add %context, %c15 : index
     %blocks = index.div %padded, %c16 : index
@@ -83724,7 +83724,7 @@ kernel.def export("g16_attention_split_listed") @g16_attention_split_listed(%cou
     %window_low = scf.select %use_window, %window_start, %c0 : index
     %end = index.add %position, %c1 : index
     %visible_value = index.sub %end, %window_low : index
-    %visible = index.assume %visible_value [range(%visible_value, 1, 524288)] : index
+    %visible = index.assume %visible_value [range(%visible_value, 1, 786432)] : index
     %s_eff = func.call @g16_split_count(%visible) : (index) -> (index)
     %active_split = index.cmp ult, %split, %s_eff : index
     scf.if %active_split {
@@ -84251,7 +84251,7 @@ kernel.def export("g16_attention_combine_listed") @g16_attention_combine_listed(
   scf.if %needed {
   scf.if %live {
     %position32 = view.load %info_view[%token, 1] : view<[%tokens]x4xi32> -> i32
-    %position_bound = scalar.assume %position32 [range(%position32, 0, 524287)] : i32
+    %position_bound = scalar.assume %position32 [range(%position32, 0, 786431)] : i32
     %position = index.cast %position_bound : i32 to index
     %window = index.constant 262144 : index
     %window_less = index.constant 262143 : index
@@ -84262,7 +84262,7 @@ kernel.def export("g16_attention_combine_listed") @g16_attention_combine_listed(
     %window_low = scf.select %use_window, %window_start, %c0 : index
     %end = index.add %position, %c1 : index
     %visible_value = index.sub %end, %window_low : index
-    %visible = index.assume %visible_value [range(%visible_value, 1, 524288)] : index
+    %visible = index.assume %visible_value [range(%visible_value, 1, 786432)] : index
     %s_eff = func.call @g16_split_count(%visible) : (index) -> (index)
     %ml_view = buffer.view %part_ml[%zero] : buffer -> view<[%tokens]x16x16x2xf32>
     %acc_view = buffer.view %part_acc[%zero] : buffer -> view<[%tokens]x16x16x32x8xf32>
@@ -90388,7 +90388,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
   %lane = index.assume %lane_id [range(%lane_id, 0, 255)] : index
   %lt = index.div %lane, %c16 : index
   %lc = index.rem %lane, %c16 : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %padded_ctx = index.add %context, %c15 : index
   %blocks = index.div %padded_ctx, %c16 : index
@@ -90640,7 +90640,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
       %g0_pos32 = view.load %info_view[%g0_tok, %c1] : view<[%tokens]x4xi32> -> i32
       %g0_row_b = scalar.assume %g0_row32 [range(%g0_row32, 0, 2147483646)] : i32
       %g0_row = index.cast %g0_row_b : i32 to index
-      %g0_pos_b = scalar.assume %g0_pos32 [range(%g0_pos32, 0, 524287)] : i32
+      %g0_pos_b = scalar.assume %g0_pos32 [range(%g0_pos32, 0, 786431)] : i32
       %g0_pos = index.cast %g0_pos_b : i32 to index
       %g0_h = scalar.fptrunc %gr0 : f32 to f16
       %g0_phase = index.rem %g0_pos, %c4 : index
@@ -90668,7 +90668,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
       %g1_pos32 = view.load %info_view[%g1_tok, %c1] : view<[%tokens]x4xi32> -> i32
       %g1_row_b = scalar.assume %g1_row32 [range(%g1_row32, 0, 2147483646)] : i32
       %g1_row = index.cast %g1_row_b : i32 to index
-      %g1_pos_b = scalar.assume %g1_pos32 [range(%g1_pos32, 0, 524287)] : i32
+      %g1_pos_b = scalar.assume %g1_pos32 [range(%g1_pos32, 0, 786431)] : i32
       %g1_pos = index.cast %g1_pos_b : i32 to index
       %g1_h = scalar.fptrunc %gr1 : f32 to f16
       %g1_phase = index.rem %g1_pos, %c4 : index
@@ -90696,7 +90696,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
       %g2_pos32 = view.load %info_view[%g2_tok, %c1] : view<[%tokens]x4xi32> -> i32
       %g2_row_b = scalar.assume %g2_row32 [range(%g2_row32, 0, 2147483646)] : i32
       %g2_row = index.cast %g2_row_b : i32 to index
-      %g2_pos_b = scalar.assume %g2_pos32 [range(%g2_pos32, 0, 524287)] : i32
+      %g2_pos_b = scalar.assume %g2_pos32 [range(%g2_pos32, 0, 786431)] : i32
       %g2_pos = index.cast %g2_pos_b : i32 to index
       %g2_h = scalar.fptrunc %gr2 : f32 to f16
       %g2_phase = index.rem %g2_pos, %c4 : index
@@ -90724,7 +90724,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
       %g3_pos32 = view.load %info_view[%g3_tok, %c1] : view<[%tokens]x4xi32> -> i32
       %g3_row_b = scalar.assume %g3_row32 [range(%g3_row32, 0, 2147483646)] : i32
       %g3_row = index.cast %g3_row_b : i32 to index
-      %g3_pos_b = scalar.assume %g3_pos32 [range(%g3_pos32, 0, 524287)] : i32
+      %g3_pos_b = scalar.assume %g3_pos32 [range(%g3_pos32, 0, 786431)] : i32
       %g3_pos = index.cast %g3_pos_b : i32 to index
       %g3_h = scalar.fptrunc %gr3 : f32 to f16
       %g3_phase = index.rem %g3_pos, %c4 : index
@@ -90752,7 +90752,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
       %g4_pos32 = view.load %info_view[%g4_tok, %c1] : view<[%tokens]x4xi32> -> i32
       %g4_row_b = scalar.assume %g4_row32 [range(%g4_row32, 0, 2147483646)] : i32
       %g4_row = index.cast %g4_row_b : i32 to index
-      %g4_pos_b = scalar.assume %g4_pos32 [range(%g4_pos32, 0, 524287)] : i32
+      %g4_pos_b = scalar.assume %g4_pos32 [range(%g4_pos32, 0, 786431)] : i32
       %g4_pos = index.cast %g4_pos_b : i32 to index
       %g4_h = scalar.fptrunc %gr4 : f32 to f16
       %g4_phase = index.rem %g4_pos, %c4 : index
@@ -90780,7 +90780,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
       %g5_pos32 = view.load %info_view[%g5_tok, %c1] : view<[%tokens]x4xi32> -> i32
       %g5_row_b = scalar.assume %g5_row32 [range(%g5_row32, 0, 2147483646)] : i32
       %g5_row = index.cast %g5_row_b : i32 to index
-      %g5_pos_b = scalar.assume %g5_pos32 [range(%g5_pos32, 0, 524287)] : i32
+      %g5_pos_b = scalar.assume %g5_pos32 [range(%g5_pos32, 0, 786431)] : i32
       %g5_pos = index.cast %g5_pos_b : i32 to index
       %g5_h = scalar.fptrunc %gr5 : f32 to f16
       %g5_phase = index.rem %g5_pos, %c4 : index
@@ -90808,7 +90808,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
       %g6_pos32 = view.load %info_view[%g6_tok, %c1] : view<[%tokens]x4xi32> -> i32
       %g6_row_b = scalar.assume %g6_row32 [range(%g6_row32, 0, 2147483646)] : i32
       %g6_row = index.cast %g6_row_b : i32 to index
-      %g6_pos_b = scalar.assume %g6_pos32 [range(%g6_pos32, 0, 524287)] : i32
+      %g6_pos_b = scalar.assume %g6_pos32 [range(%g6_pos32, 0, 786431)] : i32
       %g6_pos = index.cast %g6_pos_b : i32 to index
       %g6_h = scalar.fptrunc %gr6 : f32 to f16
       %g6_phase = index.rem %g6_pos, %c4 : index
@@ -90836,7 +90836,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
       %g7_pos32 = view.load %info_view[%g7_tok, %c1] : view<[%tokens]x4xi32> -> i32
       %g7_row_b = scalar.assume %g7_row32 [range(%g7_row32, 0, 2147483646)] : i32
       %g7_row = index.cast %g7_row_b : i32 to index
-      %g7_pos_b = scalar.assume %g7_pos32 [range(%g7_pos32, 0, 524287)] : i32
+      %g7_pos_b = scalar.assume %g7_pos32 [range(%g7_pos32, 0, 786431)] : i32
       %g7_pos = index.cast %g7_pos_b : i32 to index
       %g7_h = scalar.fptrunc %gr7 : f32 to f16
       %g7_phase = index.rem %g7_pos, %c4 : index
@@ -91061,7 +91061,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
     %o0_pos32 = view.load %info_view[%o0_tok, %c1] : view<[%tokens]x4xi32> -> i32
     %o0_row_b = scalar.assume %o0_row32 [range(%o0_row32, 0, 2147483646)] : i32
     %o0_row = index.cast %o0_row_b : i32 to index
-    %o0_pos_b = scalar.assume %o0_pos32 [range(%o0_pos32, 0, 524287)] : i32
+    %o0_pos_b = scalar.assume %o0_pos32 [range(%o0_pos32, 0, 786431)] : i32
     %o0_pos = index.cast %o0_pos_b : i32 to index
     %o0_h0 = scalar.fptrunc %a00 : f32 to f16
     %o0_h1 = scalar.fptrunc %a01 : f32 to f16
@@ -91109,7 +91109,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
     %o1_pos32 = view.load %info_view[%o1_tok, %c1] : view<[%tokens]x4xi32> -> i32
     %o1_row_b = scalar.assume %o1_row32 [range(%o1_row32, 0, 2147483646)] : i32
     %o1_row = index.cast %o1_row_b : i32 to index
-    %o1_pos_b = scalar.assume %o1_pos32 [range(%o1_pos32, 0, 524287)] : i32
+    %o1_pos_b = scalar.assume %o1_pos32 [range(%o1_pos32, 0, 786431)] : i32
     %o1_pos = index.cast %o1_pos_b : i32 to index
     %o1_h0 = scalar.fptrunc %a10 : f32 to f16
     %o1_h1 = scalar.fptrunc %a11 : f32 to f16
@@ -91157,7 +91157,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
     %o2_pos32 = view.load %info_view[%o2_tok, %c1] : view<[%tokens]x4xi32> -> i32
     %o2_row_b = scalar.assume %o2_row32 [range(%o2_row32, 0, 2147483646)] : i32
     %o2_row = index.cast %o2_row_b : i32 to index
-    %o2_pos_b = scalar.assume %o2_pos32 [range(%o2_pos32, 0, 524287)] : i32
+    %o2_pos_b = scalar.assume %o2_pos32 [range(%o2_pos32, 0, 786431)] : i32
     %o2_pos = index.cast %o2_pos_b : i32 to index
     %o2_h0 = scalar.fptrunc %a20 : f32 to f16
     %o2_h1 = scalar.fptrunc %a21 : f32 to f16
@@ -91205,7 +91205,7 @@ kernel.def export("qsa_index_k") @qsa_index_k(%tokens: index) {
     %o3_pos32 = view.load %info_view[%o3_tok, %c1] : view<[%tokens]x4xi32> -> i32
     %o3_row_b = scalar.assume %o3_row32 [range(%o3_row32, 0, 2147483646)] : i32
     %o3_row = index.cast %o3_row_b : i32 to index
-    %o3_pos_b = scalar.assume %o3_pos32 [range(%o3_pos32, 0, 524287)] : i32
+    %o3_pos_b = scalar.assume %o3_pos32 [range(%o3_pos32, 0, 786431)] : i32
     %o3_pos = index.cast %o3_pos_b : i32 to index
     %o3_h0 = scalar.fptrunc %a30 : f32 to f16
     %o3_h1 = scalar.fptrunc %a31 : f32 to f16
@@ -91264,7 +91264,7 @@ kernel.def export("qsa_index_pool") @qsa_index_pool(%tokens: index) {
   %c0_i32 = scalar.constant 0 : i32
   %c1_i32 = scalar.constant 1 : i32
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %padded_ctx = index.add %context, %c15 : index
   %blocks = index.div %padded_ctx, %c16 : index
@@ -91325,7 +91325,7 @@ kernel.def export("qsa_index_pool") @qsa_index_pool(%tokens: index) {
   %live32 = view.load %info_view[%token, %c2] : view<[%tokens]x4xi32> -> i32
   %is_live = scalar.cmpi ne, %live32, %c0_i32 : i32
   %pos_low = scalar.maxsi %pos32, %c0_i32 : i32
-  %pos_b = scalar.assume %pos_low [range(%pos_low, 0, 524287)] : i32
+  %pos_b = scalar.assume %pos_low [range(%pos_low, 0, 786431)] : i32
   %position = index.cast %pos_b : i32 to index
   %phase = index.rem %position, %ckp : index
   %closes = index.cmp eq, %phase, %ckp1 : index
@@ -91335,7 +91335,7 @@ kernel.def export("qsa_index_pool") @qsa_index_pool(%tokens: index) {
     %row_b = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
     %row = index.cast %row_b : i32 to index
     %first_v = index.sub %position, %ckp1 : index
-    %first = index.assume %first_v [range(%first_v, 0, 524287)] : index
+    %first = index.assume %first_v [range(%first_v, 0, 786431)] : index
     %slot = func.call @qsa_physical_slot(%origins, %row, %first, %blocks) : (buffer, index, index, index) -> (index)
     %group = func.call @qsa_cache_group(%index_base, %slot) : (offset, index) -> (offset)
     %d0 = index.add %lane, %c0 : index
@@ -91584,7 +91584,7 @@ kernel.def export("qsa_score_chunk") @qsa_score_chunk(%count_buffer: buffer, %co
   %c0_i32 = scalar.constant 0 : i32
   %c1_i32 = scalar.constant 1 : i32
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %padded_ctx = index.add %context, %c15 : index
   %blocks = index.div %padded_ctx, %c16 : index
@@ -91679,11 +91679,11 @@ kernel.def export("qsa_score_chunk") @qsa_score_chunk(%count_buffer: buffer, %co
     %pos32 = view.load %info_view[%token, %c1] : view<[%tokens]x4xi32> -> i32
     %row_b = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
     %row = index.cast %row_b : i32 to index
-    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 524287)] : i32
+    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 786431)] : i32
     %position = index.cast %pos_b : i32 to index
     %end = index.add %position, %c1 : index
     %nv_v = index.div %end, %ckp : index
-    %nv = index.assume %nv_v [range(%nv_v, 0, 131072), lt(%nv_v, %nb_max)] : index
+    %nv = index.assume %nv_v [range(%nv_v, 0, 196608), lt(%nv_v, %nb_max)] : index
     %qcopy = index.cmp ult, %tid, %cqv : index
     scf.if %qcopy {
       %qrow = index.div %tid, %cqr : index
@@ -91710,11 +91710,11 @@ kernel.def export("qsa_score_chunk") @qsa_score_chunk(%count_buffer: buffer, %co
     %pos32 = view.load %info_view[%token, %c1] : view<[%tokens]x4xi32> -> i32
     %row_b = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
     %row = index.cast %row_b : i32 to index
-    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 524287)] : i32
+    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 786431)] : i32
     %position = index.cast %pos_b : i32 to index
     %end = index.add %position, %c1 : index
     %nv_v = index.div %end, %ckp : index
-    %nv = index.assume %nv_v [range(%nv_v, 0, 131072), lt(%nv_v, %nb_max)] : index
+    %nv = index.assume %nv_v [range(%nv_v, 0, 196608), lt(%nv_v, %nb_max)] : index
     %mrec_stride = index.constant 40 : offset
     %mrow_b = index.assume %row [range(%row, 0, 2147483646)] : index
     %mrec_off = index.scale %mrow_b, %mrec_stride : index, offset -> offset
@@ -93454,7 +93454,7 @@ kernel.def export("qsa_topk") @qsa_topk(%count_buffer: buffer) {
   %c0_i32 = scalar.constant 0 : i32
   %c1_i32 = scalar.constant 1 : i32
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %padded_ctx = index.add %context, %c15 : index
   %blocks = index.div %padded_ctx, %c16 : index
@@ -93569,11 +93569,11 @@ kernel.def export("qsa_topk") @qsa_topk(%count_buffer: buffer) {
     %pos32 = view.load %info_view[%token, %c1] : view<[%tokens]x4xi32> -> i32
     %row_b = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
     %row = index.cast %row_b : i32 to index
-    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 524287)] : i32
+    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 786431)] : i32
     %position = index.cast %pos_b : i32 to index
     %end = index.add %position, %c1 : index
     %nv_v = index.div %end, %ckp : index
-    %nv = index.assume %nv_v [range(%nv_v, 0, 131072), lt(%nv_v, %nb_max)] : index
+    %nv = index.assume %nv_v [range(%nv_v, 0, 196608), lt(%nv_v, %nb_max)] : index
     %srow_v = scf.select %small, %slot, %wg : index
     %srow = index.assume %srow_v [range(%srow_v, 0, 63)] : index
     scf.if %fused {
@@ -94746,7 +94746,7 @@ kernel.def export("qsa_select_tiles") @qsa_select_tiles(%count_buffer: buffer) {
   %c0_i32 = scalar.constant 0 : i32
   %c1_i32 = scalar.constant 1 : i32
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %padded_ctx = index.add %context, %c15 : index
   %blocks = index.div %padded_ctx, %c16 : index
@@ -94899,7 +94899,7 @@ kernel.def export("qsa_select_tiles") @qsa_select_tiles(%count_buffer: buffer) {
     %pos32 = view.load %info_view[%first, %c1] : view<[%tokens]x4xi32> -> i32
     %row_b = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
     %row = index.cast %row_b : i32 to index
-    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 524272)] : i32
+    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 786416)] : i32
     %pos0 = index.cast %pos_b : i32 to index
     %mrec_stride = index.constant 40 : offset
     %mrow_b = index.assume %row [range(%row, 0, 2147483646)] : index
@@ -94911,7 +94911,7 @@ kernel.def export("qsa_select_tiles") @qsa_select_tiles(%count_buffer: buffer) {
     %map_view = buffer.view %origins[%map_origin] : buffer -> view<[%blocks]xi32>
     %pend = index.add %pos0, %c16 : index
     %nvmax_v = index.div %pend, %ckp : index
-    %nvmax = index.assume %nvmax_v [range(%nvmax_v, 0, 131072), lt(%nvmax_v, %nb_max)] : index
+    %nvmax = index.assume %nvmax_v [range(%nvmax_v, 0, 196608), lt(%nvmax_v, %nb_max)] : index
     %rounds_a = index.add %nvmax, %c63_r : index
     %rounds = index.div %rounds_a, %cround : index
     // the 16 queries as F16 (lane: 8 floats per step)
@@ -96820,7 +96820,7 @@ kernel.def export("qsa_score_tiles_split") @qsa_score_tiles_split(%tile_count: i
   %c0_i32 = scalar.constant 0 : i32
   %c1_i32 = scalar.constant 1 : i32
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %padded_ctx = index.add %context, %c15 : index
   %blocks = index.div %padded_ctx, %c16 : index
@@ -96968,7 +96968,7 @@ kernel.def export("qsa_score_tiles_split") @qsa_score_tiles_split(%tile_count: i
     %pos32 = view.load %info_view[%first, %c1] : view<[%tokens]x4xi32> -> i32
     %row_b = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
     %row = index.cast %row_b : i32 to index
-    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 524272)] : i32
+    %pos_b = scalar.assume %pos32 [range(%pos32, 0, 786416)] : i32
     %pos0 = index.cast %pos_b : i32 to index
     %mrec_stride = index.constant 40 : offset
     %mrow_b = index.assume %row [range(%row, 0, 2147483646)] : index
@@ -96980,7 +96980,7 @@ kernel.def export("qsa_score_tiles_split") @qsa_score_tiles_split(%tile_count: i
     %map_view = buffer.view %origins[%map_origin] : buffer -> view<[%blocks]xi32>
     %pend = index.add %pos0, %c16 : index
     %nvmax_v = index.div %pend, %ckp : index
-    %nvmax = index.assume %nvmax_v [range(%nvmax_v, 0, 131072), lt(%nvmax_v, %nb_max)] : index
+    %nvmax = index.assume %nvmax_v [range(%nvmax_v, 0, 196608), lt(%nvmax_v, %nb_max)] : index
     %rounds_a = index.add %nvmax, %c63_r : index
     %rounds = index.div %rounds_a, %cround : index
     // this workgroup's shard: rounds [16 y, 16 (y + 1)) of the tile's
@@ -97235,7 +97235,7 @@ kernel.def export("qsa_select_scored_tiles") @qsa_select_scored_tiles(%tile_coun
   kernel.launch.config workgroups(%rows, %one, %one) workgroup_size(%threads, %one, %one) : index
 } launch(%tokens_arg: index, %context_arg: index, %counts: buffer, %tiles: buffer, %info: buffer, %scores: buffer, %selected: buffer, %tile_begin: index) {
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %c0_index = index.constant 0 : index
   %c1_index = index.constant 1 : index
   %block_width = index.constant 4 : index
@@ -97268,7 +97268,7 @@ kernel.def export("qsa_select_scored_tiles") @qsa_select_scored_tiles(%tile_coun
     %token = index.assume %token_i [lt(%token_i, %tokens)] : index
     %info_view = buffer.view %info[%origin] : buffer -> view<[%tokens]x4xi32>
     %position32 = view.load %info_view[%token, 1] : view<[%tokens]x4xi32> -> i32
-    %position_b = scalar.assume %position32 [range(%position32, 0, 524287)] : i32
+    %position_b = scalar.assume %position32 [range(%position32, 0, 786431)] : i32
     %position = index.cast %position_b : i32 to index
     %visible = index.add %position, %c1_index : index
     %blocks = index.div %context, %block_width : index
@@ -97368,7 +97368,7 @@ kernel.def export("qsa_union") @qsa_union(%count_buffer: buffer) {
   kernel.launch.config workgroups(%gw, %c1, %c1) workgroup_size(%clanes, %c1, %c1) : index
 } launch(%tokens_arg: index, %context_arg: index, %counts: buffer, %tiles: buffer, %info: buffer, %sel: buffer, %scores: buffer, %ulist: buffer) {
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %zero = index.constant 0 : offset
   %c0 = index.constant 0 : index
   %c1 = index.constant 1 : index
@@ -97424,7 +97424,7 @@ kernel.def export("qsa_union") @qsa_union(%count_buffer: buffer) {
     %first_i = index.cast %first_b : i32 to index
     %first = index.assume %first_i [lt(%first_i, %tokens)] : index
     %pos0_32 = view.load %info_view[%first, %c1] : view<[%tokens]x4xi32> -> i32
-    %pos0_b = scalar.assume %pos0_32 [range(%pos0_32, 0, 524272)] : i32
+    %pos0_b = scalar.assume %pos0_32 [range(%pos0_32, 0, 786416)] : i32
     %pos0 = index.cast %pos0_b : i32 to index
     %pend = index.add %pos0, %c16 : index
     %nvl = index.div %pend, %ckp : index
@@ -97440,7 +97440,7 @@ kernel.def export("qsa_union") @qsa_union(%count_buffer: buffer) {
     scf.for %e = [%tj to %ctopb step %c16] {
       %eb = index.assume %e [lt(%e, %ctopb)] : index
       %blk32 = view.load %sel_view[%tok, %eb] : view<[%tokens]x512xi32> -> i32
-      %blk_b = scalar.assume %blk32 [range(%blk32, 0, 131071)] : i32
+      %blk_b = scalar.assume %blk32 [range(%blk32, 0, 196607)] : i32
       %blk_i = index.cast %blk_b : i32 to index
       %blk = index.assume %blk_i [lt(%blk_i, %nb_max)] : index
       %old = view.atomic.rmw<addi> %bit, %sc_view[%wg, %blk] {ordering = relaxed, scope = workgroup} : i32, view<64x[%nb_max]xi32> -> i32
@@ -97532,7 +97532,7 @@ kernel.def export("qsa_attend_split") @qsa_attend_split(%count_buffer: buffer) {
   %c0_i32 = scalar.constant 0 : i32
   %c1_i32 = scalar.constant 1 : i32
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %padded_ctx = index.add %context, %c15 : index
   %blocks = index.div %padded_ctx, %c16 : index
@@ -97625,7 +97625,7 @@ kernel.def export("qsa_attend_split") @qsa_attend_split(%count_buffer: buffer) {
     %pos32 = view.load %info_view[%token, %c1] : view<[%tokens]x4xi32> -> i32
     %row_b = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
     %row = index.cast %row_b : i32 to index
-    %pos_b = scalar.assume %pos32 [range(%pos32, 2051, 524287)] : i32
+    %pos_b = scalar.assume %pos32 [range(%pos32, 2051, 786431)] : i32
     %position = index.cast %pos_b : i32 to index
     %end = index.add %position, %c1 : index
     %nv = index.div %end, %ckp : index
@@ -97657,7 +97657,7 @@ kernel.def export("qsa_attend_split") @qsa_attend_split(%count_buffer: buffer) {
       %us0_v = index.min %uc0, %ctopb1 : index
       %us0 = index.assume %us0_v [range(%us0_v, 0, 511)] : index
       %blk0_32 = view.load %sel_view[%token, %us0] : view<[%tokens]x512xi32> -> i32
-      %blk0_b = scalar.assume %blk0_32 [range(%blk0_32, 0, 131071)] : i32
+      %blk0_b = scalar.assume %blk0_32 [range(%blk0_32, 0, 196607)] : i32
       %blk0 = index.cast %blk0_b : i32 to index
       %bbase0 = index.mul %blk0, %ckp : index
       %base0 = scf.select %ut0, %tail_base, %bbase0 : index
@@ -97672,7 +97672,7 @@ kernel.def export("qsa_attend_split") @qsa_attend_split(%count_buffer: buffer) {
       %us1_v = index.min %uc1, %ctopb1 : index
       %us1 = index.assume %us1_v [range(%us1_v, 0, 511)] : index
       %blk1_32 = view.load %sel_view[%token, %us1] : view<[%tokens]x512xi32> -> i32
-      %blk1_b = scalar.assume %blk1_32 [range(%blk1_32, 0, 131071)] : i32
+      %blk1_b = scalar.assume %blk1_32 [range(%blk1_32, 0, 196607)] : i32
       %blk1 = index.cast %blk1_b : i32 to index
       %bbase1 = index.mul %blk1, %ckp : index
       %base1 = scf.select %ut1, %tail_base, %bbase1 : index
@@ -97687,7 +97687,7 @@ kernel.def export("qsa_attend_split") @qsa_attend_split(%count_buffer: buffer) {
       %us2_v = index.min %uc2, %ctopb1 : index
       %us2 = index.assume %us2_v [range(%us2_v, 0, 511)] : index
       %blk2_32 = view.load %sel_view[%token, %us2] : view<[%tokens]x512xi32> -> i32
-      %blk2_b = scalar.assume %blk2_32 [range(%blk2_32, 0, 131071)] : i32
+      %blk2_b = scalar.assume %blk2_32 [range(%blk2_32, 0, 196607)] : i32
       %blk2 = index.cast %blk2_b : i32 to index
       %bbase2 = index.mul %blk2, %ckp : index
       %base2 = scf.select %ut2, %tail_base, %bbase2 : index
@@ -97702,7 +97702,7 @@ kernel.def export("qsa_attend_split") @qsa_attend_split(%count_buffer: buffer) {
       %us3_v = index.min %uc3, %ctopb1 : index
       %us3 = index.assume %us3_v [range(%us3_v, 0, 511)] : index
       %blk3_32 = view.load %sel_view[%token, %us3] : view<[%tokens]x512xi32> -> i32
-      %blk3_b = scalar.assume %blk3_32 [range(%blk3_32, 0, 131071)] : i32
+      %blk3_b = scalar.assume %blk3_32 [range(%blk3_32, 0, 196607)] : i32
       %blk3 = index.cast %blk3_b : i32 to index
       %bbase3 = index.mul %blk3, %ckp : index
       %base3 = scf.select %ut3, %tail_base, %bbase3 : index
@@ -98305,7 +98305,7 @@ kernel.def export("qsa_attend_whole") @qsa_attend_whole(%count_buffer: buffer) {
   %c0_i32 = scalar.constant 0 : i32
   %c1_i32 = scalar.constant 1 : i32
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %padded_ctx = index.add %context, %c15 : index
   %blocks = index.div %padded_ctx, %c16 : index
@@ -98375,7 +98375,7 @@ kernel.def export("qsa_attend_whole") @qsa_attend_whole(%count_buffer: buffer) {
     %pos32 = view.load %info_view[%token, %c1] : view<[%tokens]x4xi32> -> i32
     %row_b = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
     %row = index.cast %row_b : i32 to index
-    %pos_b = scalar.assume %pos32 [range(%pos32, 2051, 524287)] : i32
+    %pos_b = scalar.assume %pos32 [range(%pos32, 2051, 786431)] : i32
     %position = index.cast %pos_b : i32 to index
     %end = index.add %position, %c1 : index
     %nv = index.div %end, %ckp : index
@@ -98407,7 +98407,7 @@ kernel.def export("qsa_attend_whole") @qsa_attend_whole(%count_buffer: buffer) {
       %us0_v = index.min %uc0, %ctopb1 : index
       %us0 = index.assume %us0_v [range(%us0_v, 0, 511)] : index
       %blk0_32 = view.load %sel_view[%token, %us0] : view<[%tokens]x512xi32> -> i32
-      %blk0_b = scalar.assume %blk0_32 [range(%blk0_32, 0, 131071)] : i32
+      %blk0_b = scalar.assume %blk0_32 [range(%blk0_32, 0, 196607)] : i32
       %blk0 = index.cast %blk0_b : i32 to index
       %bbase0 = index.mul %blk0, %ckp : index
       %base0 = scf.select %ut0, %tail_base, %bbase0 : index
@@ -98470,7 +98470,7 @@ kernel.def export("qsa_attend_whole") @qsa_attend_whole(%count_buffer: buffer) {
       %us1_v = index.min %uc1, %ctopb1 : index
       %us1 = index.assume %us1_v [range(%us1_v, 0, 511)] : index
       %blk1_32 = view.load %sel_view[%token, %us1] : view<[%tokens]x512xi32> -> i32
-      %blk1_b = scalar.assume %blk1_32 [range(%blk1_32, 0, 131071)] : i32
+      %blk1_b = scalar.assume %blk1_32 [range(%blk1_32, 0, 196607)] : i32
       %blk1 = index.cast %blk1_b : i32 to index
       %bbase1 = index.mul %blk1, %ckp : index
       %base1 = scf.select %ut1, %tail_base, %bbase1 : index
@@ -98533,7 +98533,7 @@ kernel.def export("qsa_attend_whole") @qsa_attend_whole(%count_buffer: buffer) {
       %us2_v = index.min %uc2, %ctopb1 : index
       %us2 = index.assume %us2_v [range(%us2_v, 0, 511)] : index
       %blk2_32 = view.load %sel_view[%token, %us2] : view<[%tokens]x512xi32> -> i32
-      %blk2_b = scalar.assume %blk2_32 [range(%blk2_32, 0, 131071)] : i32
+      %blk2_b = scalar.assume %blk2_32 [range(%blk2_32, 0, 196607)] : i32
       %blk2 = index.cast %blk2_b : i32 to index
       %bbase2 = index.mul %blk2, %ckp : index
       %base2 = scf.select %ut2, %tail_base, %bbase2 : index
@@ -98596,7 +98596,7 @@ kernel.def export("qsa_attend_whole") @qsa_attend_whole(%count_buffer: buffer) {
       %us3_v = index.min %uc3, %ctopb1 : index
       %us3 = index.assume %us3_v [range(%us3_v, 0, 511)] : index
       %blk3_32 = view.load %sel_view[%token, %us3] : view<[%tokens]x512xi32> -> i32
-      %blk3_b = scalar.assume %blk3_32 [range(%blk3_32, 0, 131071)] : i32
+      %blk3_b = scalar.assume %blk3_32 [range(%blk3_32, 0, 196607)] : i32
       %blk3 = index.cast %blk3_b : i32 to index
       %bbase3 = index.mul %blk3, %ckp : index
       %base3 = scf.select %ut3, %tail_base, %bbase3 : index
@@ -103978,7 +103978,7 @@ kernel.def export("g_ple_embed") @g_ple_embed(%tokens: index) {
     %six_off = index.constant 6 : offset
     %row_base = scf.if %in_cache -> (offset) {
       %sm_c = scalar.maxsi %sm, %c0_i32 : i32
-      %sm_b = scalar.assume %sm_c [range(%sm_c, 0, 524287)] : i32
+      %sm_b = scalar.assume %sm_c [range(%sm_c, 0, 786431)] : i32
       %sm_i = index.cast %sm_b : i32 to index
       %r_orig = index.constant 22609920 : offset
       %r_add = index.scale %sm_i, %h_bytes : index, offset -> offset
@@ -104487,7 +104487,7 @@ kernel.def export("g_ple_req") @g_ple_req(%tokens: index) {
       %f_mix = scalar.xori %f_row, %f_hi : i64
       %cmask = scalar.constant 262143 : i64
       %cslot64 = scalar.andi %f_mix, %cmask : i64
-      %cslot_b = scalar.assume %cslot64 [range(%cslot64, 0, 524287)] : i64
+      %cslot_b = scalar.assume %cslot64 [range(%cslot64, 0, 786431)] : i64
       %cslot = index.cast %cslot_b : i64 to index
 
       %clm_off = index.constant 19464192 : offset
@@ -124261,7 +124261,7 @@ kernel.def export("g_attention_flash2_partial") @g_attention_flash2_partial(%tok
 } launch(%tokens_arg: index, %layer_arg: index, %sliding: i32, %context_arg: index, %pool_arg: index, %q: buffer, %gate: buffer, %info: buffer, %tiles: buffer, %origins: buffer, %arena: buffer, %out: buffer) {
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 16, 8192), multiple_of(%tokens_arg, 16)] : index
   %layer = index.assume %layer_arg [range(%layer_arg, 0, 39)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %origin = index.constant 0 : offset
   %c0 = index.constant 0 : index
@@ -124329,7 +124329,7 @@ kernel.def export("g_attention_flash2_partial") @g_attention_flash2_partial(%tok
   %dim_half = index.rem %wave, %c2 : index
   %row_bound = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
   %row = index.cast %row_bound : i32 to index
-  %pos0_bound = scalar.assume %pos0_32 [range(%pos0_32, 0, 524272)] : i32
+  %pos0_bound = scalar.assume %pos0_32 [range(%pos0_32, 0, 786416)] : i32
   %pos0 = index.cast %pos0_bound : i32 to index
   %pos_last = index.add %pos0, %c15 : index
   // The last live position of the block: keys past it are not written yet (stale memory, possibly NaN), so they are
@@ -124378,7 +124378,7 @@ kernel.def export("g_attention_flash2_partial") @g_attention_flash2_partial(%tok
   %key_low = index.mul %key_low_page, %c16 : index
   %key_span = index.sub %pos_last, %key_low : index
   %key_count_value = index.add %key_span, %c1 : index
-  %key_count = index.assume %key_count_value [range(%key_count_value, 1, 524288)] : index
+  %key_count = index.assume %key_count_value [range(%key_count_value, 1, 786432)] : index
   %ckt_less = index.constant 15 : index
   %ckt = index.constant 16 : index
   %key_tiles_round = index.add %key_count, %ckt_less : index
@@ -124523,7 +124523,7 @@ kernel.def export("g_attention_flash2_partial") @g_attention_flash2_partial(%tok
       %key_pos = index.add %tile_first, %st_key : index
       %key_valid = index.cmp ule, %key_pos, %pos_hi : index
       %kvals, %vvals = scf.if %key_valid -> (vector<8xf16>, vector<8xf16>) {
-        %kp = index.assume %key_pos [range(%key_pos, 0, 524287)] : index
+        %kp = index.assume %key_pos [range(%key_pos, 0, 786431)] : index
         %k_offset = func.call @g_kv_offset(%origins, %row, %kp, %blocks, %k_plane, %pool) : (buffer, index, index, index, index, index) -> (offset)
         %v_offset = index.add %k_offset, %v_plane_delta : offset
         %kh_w = index.constant 8 : index
@@ -124835,7 +124835,7 @@ kernel.def export("g_attention_flash2_partial") @g_attention_flash2_partial(%tok
       %key_pos_pt = index.add %tile_first_pt, %st_key : index
       %key_valid_pt = index.cmp ule, %key_pos_pt, %pos_hi : index
       %kvals_pt, %vvals_pt = scf.if %key_valid_pt -> (vector<8xf16>, vector<8xf16>) {
-        %kp_pt = index.assume %key_pos_pt [range(%key_pos_pt, 0, 524287)] : index
+        %kp_pt = index.assume %key_pos_pt [range(%key_pos_pt, 0, 786431)] : index
         %k_offset_pt = func.call @g_kv_offset(%origins, %row, %kp_pt, %blocks, %k_plane, %pool) : (buffer, index, index, index, index, index) -> (offset)
         %v_offset_pt = index.add %k_offset_pt, %v_plane_delta : offset
         %kh_pt_w = index.constant 8 : index
@@ -125580,7 +125580,7 @@ config.def @llm.logits = false : i1
 // Rows of the logits region this stage may write (prepare.loom: min(spans, rows) under llm.logits).
 config.def @llm.logit_slots = 0 : index
 
-config.decl @llm.context : %value: index where [range(%value, 16, 524288)]
+config.decl @llm.context : %value: index where [range(%value, 16, 786432)]
 
 config.decl @llm.spans : %value: index where [range(%value, 1, 8192)]
 
@@ -167371,7 +167371,7 @@ kernel.def export("g_qk_rope_store_lv") @g_qk_rope_store_lv(%tokens: index) {
 } launch(%tokens_arg: index, %layer_arg: index, %rope: i32, %context_arg: index, %pool_arg: index, %q: buffer, %k: buffer, %v: buffer, %q_norm: buffer, %k_norm: buffer, %info: buffer, %origins: buffer, %arena: buffer) {
   %tokens = index.assume %tokens_arg [range(%tokens_arg, 1, 8192)] : index
   %layer = index.assume %layer_arg [range(%layer_arg, 0, 39)] : index
-  %context = index.assume %context_arg [range(%context_arg, 16, 524288)] : index
+  %context = index.assume %context_arg [range(%context_arg, 16, 786432)] : index
   %pool = index.assume %pool_arg [range(%pool_arg, 16, 2147483584)] : index
   %token_id = kernel.workgroup.id<x> : index
   %token = index.assume %token_id [lt(%token_id, %tokens)] : index
@@ -167684,7 +167684,7 @@ kernel.def export("g_qk_rope_store_lv") @g_qk_rope_store_lv(%tokens: index) {
         %kh = index.assume %kvh_value [range(%kvh_value, 0, 1)] : index
         %row_bound = scalar.assume %row32 [range(%row32, 0, 2147483646)] : i32
         %row = index.cast %row_bound : i32 to index
-        %position_bound = scalar.assume %position_low [range(%position_low, 0, 524287)] : i32
+        %position_bound = scalar.assume %position_low [range(%position_low, 0, 786431)] : i32
         %position = index.cast %position_bound : i32 to index
         %padded = index.add %context, %c15 : index
         %blocks = index.div %padded, %c16 : index

@@ -34,9 +34,10 @@ case "$QUANT" in gsq|iq4xs) ;; *) echo "QUANT must be gsq or iq4xs"; exit 1 ;; e
 case "$VISION" in 1) pkg=$here/package-$QUANT ;; 0) pkg=$here/package-$QUANT-text ;; *) echo "VISION must be 0 or 1"; exit 1 ;; esac
 # Crash-tested limits per quant (Loom 0.3.0 can admit a request near the memory limit and then lose the model
 # until restart; tested with MAX_SESSIONS=1). GSQ is 3.9 GB smaller, so MTP and 512k fit together.
-if [ "$QUANT" = gsq ]; then CONTEXT_MAX=524288; MEM_MAX=24500000000
-elif [ "$DRAFT_DEPTH" -gt 0 ]; then CONTEXT_MAX=262144; MEM_MAX=24500000000   # MTP drafter needs ~2.5 GB more
-else CONTEXT_MAX=483328; MEM_MAX=25100000000; fi                              # 512k crashed after other chats
+if [ "$QUANT" = gsq ]; then CONTEXT_MAX=700000; MEM_MAX=24500000000        # kernels allow 786432; 734k measured
+elif [ "$DRAFT_DEPTH" -gt 0 ]; then CONTEXT_MAX=262144; MEM_MAX=24500000000   # MTP needs ~2.5 GB more (weights + workspace)
+elif [ "$VISION" = 0 ] && [[ $SESSION_CACHE =~ ^[01]$ ]]; then CONTEXT_MAX=524288; MEM_MAX=25100000000   # crash-tested
+else CONTEXT_MAX=483328; MEM_MAX=25100000000; fi   # 512k with more saved chats crashed after other chats
 [ "$CONTEXT" = max ] && CONTEXT=$CONTEXT_MAX
 [ "$MEMORY_BYTES" = auto ] && MEMORY_BYTES=$MEM_MAX
 mkdir -p "$pkg/parameter"
