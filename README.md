@@ -81,6 +81,6 @@ scripts/mkgsq.sh $WORK/pkg_gsq_text                             # text-only pack
 ## License
 
 MIT (`LICENSE`). Third-party parts and their licenses: `THIRD_PARTY_NOTICES.md`. The kit patch modifies MIT-licensed code from loom-skills; its license is kept in
-`LICENSE.loom-skills`. The tokenizer files in the bundle come from Qwen4-35B-A3B (Apache-2.0, `LICENSE-APACHE-2.0`) and are modified
-(`bundles/qwen4-35b-loom/TOKENIZER_NOTICE.md`).
+`LICENSE.loom-skills`. The tokenizer files in the bundle come from [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) (Qwen Team, Alibaba Cloud,
+Apache-2.0) and are modified; origin, changes and license: `bundles/qwen4-35b-loom/TOKENIZER_LICENSE.md`.
 Model weights are not included; see the ISTA-DASLab and unsloth model pages for theirs.
