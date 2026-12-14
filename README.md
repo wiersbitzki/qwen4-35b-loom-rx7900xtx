@@ -6,10 +6,10 @@ Qwen4-35B-A3B on one 24 GB Radeon RX 7900 XTX (gfx1100), plus the changes to the
 
 One bundle, [`bundles/qwen4-35b-loom`](bundles/qwen4-35b-loom), serves either quant (`QUANT=` in `server.conf`):
 
-| `QUANT` | Weights | Context with MTP | Decode (short) | Image input |
-|---|---|---|---|---|
-| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB) + n-gram table | **700k** | 230–290 tok/s | yes |
-| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) + n-gram table | 256k; without MTP 512k (text only) | 213–263 tok/s | yes |
+| `QUANT` | Weights | Context with MTP | Decode (short) | Prefill (1k–2k / 32k) | Image input |
+|---|---|---|---|---|---|
+| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB) + n-gram table | **700k** | 230–290 tok/s | 4,160–4,500 / 2,930 tok/s | yes |
+| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) + n-gram table | 256k; without MTP 512k (text only) | 213–263 tok/s | 4,450–4,820 tok/s / – | yes |
 
 Its README covers install, weights, settings, crash-test results and known limits.
 Both quants share the model's n-gram embedding table: part 2 of unsloth's GGUF (IQ4_NL, 11.5 GB). It is not
@@ -18,7 +18,7 @@ loaded into VRAM; the server reads the rows it needs from the file. The bundle c
 ## Results (QUANT=gsq)
 
 - **Speed** (interleaved A/B against `QUANT=iq4xs`, MTP depth 3): decode 230 / 290 tok/s (unsloth 213 / 263),
-  prefill 4,160 / 4,500 tok/s (unsloth 4,450 / 4,820). At a 502k-token prompt: prefill 2,537 tok/s, decode 116 tok/s; at 737k: prefill 1,561 tok/s, decode 98 tok/s.
+  prefill 4,160 / 4,500 tok/s at 1k / 2k (unsloth 4,450 / 4,820), 3,540 / 3,320 / 2,930 tok/s at 8k / 16k / 32k. At a 502k-token prompt: prefill 2,537 tok/s, decode 116 tok/s; at 737k: prefill 1,561 tok/s, decode 98 tok/s.
 - **Long context:** needle recall 6/6 at ~234k, ~502k and ~737k tokens.
 - **Quality:**
 

@@ -18,8 +18,10 @@ Speed (Loom, MTP 3, interleaved A/B runs; single runs vary by about ±15 %):
 
 | | GSQ IQ3_S (this bundle) | unsloth UD-IQ4_XS bundle |
 |---|---|---|
-| Decode, two prompts | 230 / 290 tok/s | 213 / 263 tok/s |
-| Prefill, two prompts | 4,160 / 4,500 tok/s | 4,450 / 4,820 tok/s |
+| Decode: essay / after a 2k prompt | 230 / 290 tok/s | 213 / 263 tok/s |
+| Prefill: 1k / 2k prompt | 4,160 / 4,500 tok/s | 4,450 / 4,820 tok/s |
+| Prefill: 8k / 16k / 32k prompt | 3,540 / 3,320 / 2,930 tok/s | not measured |
+| Decode after a 32k prompt | 210 tok/s | not measured |
 | ~234k-token prompt | prefill 1,982 tok/s, decode 163 tok/s, recall 6/6 | (256k max with MTP) |
 | ~502k-token prompt | prefill 2,537 tok/s, decode 116 tok/s, recall 6/6 | not possible with MTP |
 | ~737k-token prompt | prefill 1,561 tok/s, decode 98 tok/s, recall 6/6 | not possible |
