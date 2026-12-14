@@ -9,8 +9,11 @@ One bundle, [`bundles/qwen4-35b-loom`](bundles/qwen4-35b-loom), serves either qu
 
 | `QUANT` | Weights | Context (crash-tested) | Decode (short) | Prefill (1k–2k / 32k) | Image input |
 |---|---|---|---|---|---|
-| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB, ~3.5 bits/weight) + n-gram table | **700k with MTP** | 230–290 tok/s | 4,160–4,500 / 2,930 tok/s | yes |
-| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) + n-gram table | 256k with MTP; without MTP 512k (text only) | 213–263 tok/s | 4,450–4,820 tok/s / – | yes |
+| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB, ~3.5 bits/weight) + n-gram table | **700k with MTP** (with images in the chat: ~560k) | 230–290 tok/s | 4,160–4,500 / 2,930 tok/s | yes, up to ~560k |
+| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) + n-gram table | 256k with MTP; without MTP 512k (text only) | 213–263 tok/s | 4,450–4,820 tok/s / – | yes, with MTP (256k) |
+
+Decode speeds are greedy (`temperature` 0). With the default sampling in thinking mode (`temperature` 1.0) MTP drafts
+hit less often: about 190 tok/s for `gsq`.
 
 A 4-bit KV cache (~7–8 KB per token) and 8-bit sparse-attention keys make the long context fit. Both quants share
 the model's n-gram embedding table: part 2 of unsloth's GGUF (IQ4_NL, 11.5 GB). It is not loaded into VRAM; the
