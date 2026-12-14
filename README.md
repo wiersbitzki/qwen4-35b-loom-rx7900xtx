@@ -172,6 +172,7 @@ Under systemd the watchdog runs in foreground mode: on a hang it ends loom-serve
 | Requests wait forever, GPU idle | Queue bug: the watchdog restarts after `WATCHDOG_STUCK` s (default 120) |
 | HTTP 400 `at most … image occurrences` | More than 256 images in one chat |
 | HTTP 400 / 503 on very long input | Longer than the context (700k), or the memory budget is exhausted |
+| HTTP 503 `image producer or language continuation exceeds …` | Image in a chat where prompt + `max_tokens` is over ~560k; lower `max_tokens` or send the image in a new chat |
 
 ## Results
 
@@ -253,6 +254,11 @@ Images: 6 test images compared token by token with llama.cpp (same projector); 5
 - **Images in long chats (Loom bug):** an image added to a conversation resumed from a saved snapshot re-reads the
   whole conversation (about 3–4 minutes at 500k). Send images in a separate short chat if that matters.
   Large pictures are scaled down: a 3000×2000 photo becomes about 4,000 prompt tokens.
+- **Images in very long chats (`gsq`): up to about 560k.** A request with an image reserves the image encoder (0.9 GB)
+  and the KV for prompt + `max_tokens` at once; the 700k context only fits without the encoder. So with an image in
+  the chat, prompt + `max_tokens` must stay below about 560k (measured: 562k passed, 569k refused). Above that Loom
+  answers HTTP 503 "image producer or language continuation exceeds the serving memory limit"; nothing crashes.
+  Text-only chats keep the full 700k. Keep `max_tokens` modest (e.g. 32k): Loom counts it as used context up front.
 - **Not supported:** video input (Loom 0.3.0); the DFlash2 drafter (builds, but produces nonsense in Loom 0.3.0).
 
 ## What changed in the kit
