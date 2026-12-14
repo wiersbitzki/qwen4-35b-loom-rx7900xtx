@@ -135,6 +135,8 @@ curl -s http://127.0.0.1:8160/v1/chat/completions -H 'Content-Type: application/
 - Endpoint `/v1/chat/completions` (OpenAI format, streaming supported), model `qwen4-35b`.
 - Thinking is on by default; the reasoning arrives in `reasoning_content`. `"reasoning_effort":"none"` turns it off
   for a request.
+- Sampling defaults follow the Qwen model card and depend on the mode: thinking on: `temperature` 1.0, `top_p` 0.95,
+  `top_k` 20; thinking off: 0.7, 0.8, 20 and `presence_penalty` 1.5. Values a request sends win; `"temperature":0` is greedy.
 - Images (`VISION=1`): OpenAI format, `image_url` with a `data:` URL (PNG/JPEG), up to 256 per chat counting the whole
   history, at most 4096 × 4096 pixels each. From the shell:
   ```bash

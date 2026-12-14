@@ -345,6 +345,48 @@ func.def public @request_defaults(%options: buffer) -> (buffer) {
   func.return %record : buffer
 }
 
+// Mode-dependent sampling defaults (Qwen model card): thinking on -> temperature 1.0, top_p 0.95, top_k 20,
+// presence_penalty 0; thinking off -> 0.7, 0.8, 20, 1.5. Fields the request sets still win.
+func.def @request_thinking(%request_s: buffer) -> (i1) {
+  %zero64_s = scalar.constant 0 : i64
+  %false_s = scalar.constant false : i1
+  %request_bytes_s = buffer.length %request_s
+  %request_length_s = index.cast %request_bytes_s : offset to i64
+  // Thinking: default, then enable_thinking, chat_template_kwargs.enable_thinking, reasoning_effort.
+  %toggle_s = scalar.constant true : i1
+  %think_default_s = scalar.constant true : i1
+  %thinking_key_s = global.load @thinking_key : buffer
+  %kwargs_key_s = global.load @kwargs_key : buffer
+  %effort_key_s = global.load @effort_key : buffer
+  %f1_s, %b1_s, %l1_s, %t1_s = func.call @json_lookup(%request_s, %zero64_s, %request_length_s, %thinking_key_s) : (buffer, i64, i64, buffer) -> (i1, i64, i64, i64)
+  %think1_s = func.call @thinking_value(%request_s, %f1_s, %b1_s, %l1_s, %t1_s, %false_s, %think_default_s) : (buffer, i1, i64, i64, i64, i1, i1) -> (i1)
+  %fk_s, %bk_s, %lk_s, %tk_s = func.call @json_lookup(%request_s, %zero64_s, %request_length_s, %kwargs_key_s) : (buffer, i64, i64, buffer) -> (i1, i64, i64, i64)
+  %think2_s = scf.if %fk_s -> (i1) {
+    %f2_s, %b2_s, %l2_s, %t2_s = func.call @json_lookup(%request_s, %bk_s, %lk_s, %thinking_key_s) : (buffer, i64, i64, buffer) -> (i1, i64, i64, i64)
+    %value_s = func.call @thinking_value(%request_s, %f2_s, %b2_s, %l2_s, %t2_s, %false_s, %think1_s) : (buffer, i1, i64, i64, i64, i1, i1) -> (i1)
+    scf.yield %value_s : i1
+  } else {
+    scf.yield %think1_s : i1
+  }
+  %fe_s, %be_s, %le_s, %te_s = func.call @json_lookup(%request_s, %zero64_s, %request_length_s, %effort_key_s) : (buffer, i64, i64, buffer) -> (i1, i64, i64, i64)
+  %string_type_s = scalar.constant 0 : i64
+  %effort_string_s = scalar.cmpi eq, %te_s, %string_type_s : i64
+  %use_effort_s = scalar.andi %fe_s, %effort_string_s : i1
+  %true_s = scalar.constant true : i1
+  %think2e_s = scf.if %fk_s -> (i1) {
+    %f2e_s, %b2e_s, %l2e_s, %t2e_s = func.call @json_lookup(%request_s, %bk_s, %lk_s, %effort_key_s) : (buffer, i64, i64, buffer) -> (i1, i64, i64, i64)
+    %kwargs_effort_string_s = scalar.cmpi eq, %t2e_s, %string_type_s : i64
+    %use_kwargs_effort_s = scalar.andi %f2e_s, %kwargs_effort_string_s : i1
+    %value_s = func.call @thinking_value(%request_s, %use_kwargs_effort_s, %b2e_s, %l2e_s, %t2e_s, %true_s, %think2_s) : (buffer, i1, i64, i64, i64, i1, i1) -> (i1)
+    scf.yield %value_s : i1
+  } else {
+    scf.yield %think2_s : i1
+  }
+  %think3_s = func.call @thinking_value(%request_s, %use_effort_s, %be_s, %le_s, %te_s, %true_s, %think2e_s) : (buffer, i1, i64, i64, i64, i1, i1) -> (i1)
+  %thinking_s = scf.select %toggle_s, %think3_s, %think_default_s : i1
+  func.return %thinking_s : i1
+}
+
 // OpenAI-style temperature / top_p / top_k / seed and llama.cpp's presence_penalty / frequency_penalty /
 // repeat_penalty (or repetition_penalty) / min_p (numbers; null keeps the default; out of range is a request error).
 // Without a seed each request draws from its own nonce.
@@ -356,6 +398,24 @@ func.def public @request_options(%defaults: buffer, %request: buffer, %nonce: i6
   %view = buffer.view %record[%origin] : buffer -> view<8xi32>
   %nonce32 = scalar.trunci %nonce : i64 to i32
   view.store %nonce32, %view[3] : i32, view<8xi32>
+  %mode_thinking = func.call @request_thinking(%request) : (buffer) -> (i1)
+  %t_on = scalar.constant 1.0 : f32
+  %t_off = scalar.constant 0.7 : f32
+  %p_on = scalar.constant 0.95 : f32
+  %p_off = scalar.constant 0.8 : f32
+  %pp_on = scalar.constant 0.0 : f32
+  %pp_off = scalar.constant 1.5 : f32
+  %mode_top_k = scalar.constant 20 : i32
+  %mode_t = scf.select %mode_thinking, %t_on, %t_off : f32
+  %mode_p = scf.select %mode_thinking, %p_on, %p_off : f32
+  %mode_pp = scf.select %mode_thinking, %pp_on, %pp_off : f32
+  %mode_t_bits = scalar.bitcast %mode_t : f32 to i32
+  %mode_p_bits = scalar.bitcast %mode_p : f32 to i32
+  %mode_pp_bits = scalar.bitcast %mode_pp : f32 to i32
+  view.store %mode_t_bits, %view[0] : i32, view<8xi32>
+  view.store %mode_p_bits, %view[1] : i32, view<8xi32>
+  view.store %mode_top_k, %view[2] : i32, view<8xi32>
+  view.store %mode_pp_bits, %view[4] : i32, view<8xi32>
   %fields, %type, %count = func.call @members(%request) : (buffer) -> (buffer, i32, i64)
   func.call @apply_sampling(%record, %request, %fields, %count) : (buffer, buffer, buffer, i64)
   func.return %record : buffer
