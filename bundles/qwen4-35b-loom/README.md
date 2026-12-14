@@ -81,8 +81,11 @@ If the venv lives somewhere else, set `LOOM_VENV` in `server.conf`.
 
 ## 3. Weights
 
-Part 2 of both quants is the n-gram table. Both quants use unsloth's IQ4_NL copy of it (GSQ's own part 2 is
-the same table in BF16, 41 GB, which doesn't fit). Part 1 (the model, with the MTP head) depends on `QUANT`:
+Each quant comes as two GGUF parts. Part 1 is the model itself (with the MTP head) and depends on `QUANT`.
+Part 2 is the n-gram embedding table (an extra per-token embedding Qwen4 looks up from the last few tokens).
+**Both quants use the same part 2: unsloth's, in IQ4_NL (11.5 GB).** GSQ's own part 2 is the same table in BF16
+(41 GB) and is not needed. The table is not loaded into VRAM: the server reads the rows it needs from the file
+(the operating system keeps the used parts in its page cache, so free RAM helps).
 
 | File | Directory setting | Bytes |
 |---|---|---|

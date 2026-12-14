@@ -8,11 +8,12 @@ One bundle, [`bundles/qwen4-35b-loom`](bundles/qwen4-35b-loom), serves either qu
 
 | `QUANT` | Weights | Context with MTP | Decode (short) | Image input |
 |---|---|---|---|---|
-| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB) + unsloth n-gram table (IQ4_NL) | **700k** | 230–290 tok/s | yes |
-| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) | 256k; without MTP 512k (text only) | 213–263 tok/s | yes |
+| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB) + n-gram table | **700k** | 230–290 tok/s | yes |
+| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) + n-gram table | 256k; without MTP 512k (text only) | 213–263 tok/s | yes |
 
 Its README covers install, weights, settings, crash-test results and known limits.
-The bundle contains no weights; `start.sh` links them in from the GGUF files you download.
+Both quants share the model's n-gram embedding table: part 2 of unsloth's GGUF (IQ4_NL, 11.5 GB). It is not
+loaded into VRAM; the server reads the rows it needs from the file. The bundle contains no weights; `start.sh` links them in from the GGUF files you download.
 
 ## Results (QUANT=gsq)
 
