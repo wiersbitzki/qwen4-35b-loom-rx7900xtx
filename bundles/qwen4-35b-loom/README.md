@@ -6,7 +6,7 @@ the same model. Pick one with `QUANT` in `server.conf`:
 | `QUANT` | Weights | Context (crash-tested) | Decode / prefill (MTP 3) |
 |---|---|---|---|
 | `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S, 16.6 GB, ~3.5 bits/weight | **700k with MTP** | 230–290 / 4,160–4,500 tok/s |
-| `iq4xs` | unsloth UD-IQ4_XS, 20.5 GB | 256k with MTP; without MTP 512k text-only (472k with images) | 213–263 / 4,450–4,820 tok/s |
+| `iq4xs` | unsloth UD-IQ4_XS, 20.5 GB | 256k with MTP; without MTP 512k (text only; 472k with images) | 213–263 / 4,450–4,820 tok/s |
 
 A 4-bit KV cache (~8 KB per token) and 8-bit sparse-attention keys make the long context fit. Defaults: image
 input, MTP depth 3, the tested maximum context, one request at a time. All crash-tested.
@@ -191,7 +191,7 @@ Under systemd the watchdog runs in the foreground mode: on a hang it ends loom-s
   to saved chats.
   Saved chats (`SESSION_CACHE`) and the prefix cache are evicted when a long request needs the memory;
   that only costs a re-read of the history, never lost content.
-- **Images in long chats:** a Loom bug (`loom-bug-prefix-cache-media.md`): an image added to a conversation that is
+- **Images in long chats:** a Loom bug: an image added to a conversation that is
   resumed from a saved snapshot re-reads the whole conversation (about 3–4 minutes at 500k). Send images in a
   separate short chat if that matters.
 - **Video is not supported** by Loom 0.3.0 (images only).

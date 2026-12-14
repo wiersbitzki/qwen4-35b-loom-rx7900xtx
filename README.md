@@ -9,7 +9,7 @@ One bundle, [`bundles/qwen4-35b-loom`](bundles/qwen4-35b-loom), serves either qu
 | `QUANT` | Weights | Context with MTP | Decode (short) | Image input |
 |---|---|---|---|---|
 | `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB) + unsloth n-gram table (IQ4_NL) | **700k** | 230–290 tok/s | yes |
-| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) | 256k (472k without MTP) | 213–263 tok/s | yes |
+| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) | 256k; without MTP 512k (text only) | 213–263 tok/s | yes |
 
 Its README covers install, weights, settings, crash-test results and known limits.
 The bundle contains no weights; `start.sh` links them in from the GGUF files you download.
@@ -46,7 +46,6 @@ with the Loom Claude Code plugin in December 2026; `patch -p1 < loom-port-llm-st
   for the prefill GEMM (`GEMM_IQ3S_NATIVE=1`).
 - **Tokenizer fix:** `<think>`, `</think>`, `<tool_call>` and `</tool_call>` stay non-special, so the server can
   parse them. Without the fix `reasoning_content` and `tool_calls` are empty and thinking-mode output is lost
-  (draft issue: `issues/ISSUE_think_toolcall_tokens.md`).
 - Smaller changes from the unsloth port: MTP weight prep, `gen_moe`, `gen_ple`, `gen_qsa`, kernel-test generator.
 
 ## Layout
@@ -58,7 +57,6 @@ scripts/       build.sh, mk.sh (build + 4-bit KV + MTP depth), mkgsq.sh (optimiz
 configs/       the model configs the packages were built from (text and vision; unsloth and GSQ)
 harden/        crash-test harness (run.sh, dirty.sh, vtest.sh, imgmix.sh) and its test images
 eval/          HumanEval runner against an OpenAI-compatible endpoint
-issues/        draft upstream issues: queue stall with images, tokenizer special tokens, prefix cache with media
 ```
 
 ## Rebuilding a package
@@ -76,10 +74,8 @@ scripts/mkgsq.sh $WORK/pkg_gsq_text                             # text-only pack
 ## Known Loom 0.3.0 issues
 
 - **Queue stall:** while a long request runs, an image request queued before a text request makes both wait
-  forever. The bundle ships a watchdog that restarts `loom-serve` when this happens
-  (details and repro: `issues/ISSUE_loom_queue_stall_image.md`).
-- **Prefix cache with images:** adding an image to a resumed long chat re-reads the whole chat
-  (`issues/loom-bug-prefix-cache-media.md`).
+  forever. The bundle ships a watchdog that restarts `loom-serve` when this happens.
+- **Prefix cache with images:** adding an image to a resumed long chat makes Loom re-read the whole chat.
 
 ## License
 

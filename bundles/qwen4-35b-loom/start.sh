@@ -1,6 +1,6 @@
 #!/bin/bash
 # Start loom-serve for Qwen4-35B-A3B on one RX 7900 XTX.
-# QUANT=gsq: ISTA-DASLab GSQ-RCO IQ3_S (MTP + 512k). QUANT=iq4xs: unsloth UD-IQ4_XS (MTP + 256k, or 472k without MTP).
+# QUANT=gsq: ISTA-DASLab GSQ-RCO IQ3_S (MTP + 700k). QUANT=iq4xs: unsloth UD-IQ4_XS (MTP + 256k, or 512k text-only without MTP).
 #
 #   ./start.sh                    background; logs to LOG_FILE, PID to PID_FILE
 #   FOREGROUND=1 ./start.sh       foreground (systemd, debugging)

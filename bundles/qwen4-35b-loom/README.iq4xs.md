@@ -3,7 +3,8 @@
 > **Note:** this is the README of the former stand-alone unsloth bundle, kept for its test results and notes.
 > In this combined bundle set `QUANT=iq4xs` in `server.conf`; its packages are `package-iq4xs/` and
 > `package-iq4xs-text/`, and `CONTEXT=max` / `MEMORY_BYTES=auto` pick the limits below. Install, start and
-> settings: `README.md`.
+> settings: `README.md`. Newer result: without MTP, 512k (524288) passed the crash suite text-only (`VISION=0`)
+> with `SESSION_CACHE` 0 or 1; `CONTEXT=max` uses it then. The 472k/483328 limits below apply to other settings.
 
 
 OpenAI-compatible chat server for one 24 GB RX 7900 XTX (gfx1100), with optional image input. It uses a 4-bit KV
@@ -177,7 +178,7 @@ journalctl -u qwen4-loom -f
 - **Known Loom 0.3.0 bug: images in long chats.** If a conversation is resumed from a saved snapshot (another
   chat was used in between, or the client dropped the reasoning text), a request that adds an image re-reads
   the whole conversation (about 3 minutes at 500k). Text follow-ups aren't affected. Workaround: send images
-  in a separate short chat. Details: `loom-bug-prefix-cache-media.md` (one-line fix in Loom's runtime).
+  in a separate short chat. (Loom bug in its prefix cache.)
 - **Image correctness:** 6 test images (shapes, chart, text, photo, tall, wide) were compared token by token
   with llama.cpp using the same projector. 5 match up to near-ties. In the tall image, the 4-bit KV cache changes
   the phrasing at token 5, though the answer is still correct. With a 16-bit KV cache all 6 match.
