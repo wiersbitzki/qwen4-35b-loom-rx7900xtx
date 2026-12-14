@@ -81,8 +81,8 @@ scripts/mkgsq.sh $WORK/pkg_gsq_text                             # text-only pack
 - **Prefix cache with images:** adding an image to a resumed long chat re-reads the whole chat
   (`issues/loom-bug-prefix-cache-media.md`).
 
-## Licenses
+## License
 
-The kit patch modifies MIT-licensed code from loom-skills (`LICENSE.loom-skills`). The tokenizer files in the
-bundle come from Qwen4-35B-A3B (see its model license). Model weights are not included; see the ISTA-DASLab and
-unsloth model pages for theirs.
+MIT (`LICENSE`). The kit patch modifies MIT-licensed code from loom-skills; its license is kept in
+`LICENSE.loom-skills`. The tokenizer files in the bundle come from Qwen4-35B-A3B (see its model license).
+Model weights are not included; see the ISTA-DASLab and unsloth model pages for theirs.
