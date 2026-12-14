@@ -14,7 +14,7 @@ cd "$here"
 # Config: environment overrides beat the file.
 conf=${CONFIG:-$here/server.conf}
 [ -f "$conf" ] || { echo "config $conf not found"; exit 1; }
-keys="QUANT WATCHDOG WATCHDOG_STUCK VISION MMPROJ GSQ_DIR GGUF_DIR LOOM_VENV LOG_FILE PID_FILE HOST PORT CONTEXT MAX_TOKENS MAX_SESSIONS PENDING_REQUESTS SESSION_CACHE DRAFT_DEPTH MEMORY_BYTES STATE_SLAB WEIGHT_SLAB VRAM_BUSY_LIMIT WORKERS EXTRA_ARGS"
+keys="QUANT WATCHDOG WATCHDOG_STUCK VISION MMPROJ GSQ_DIR GGUF_DIR LOOM_VENV LOG_FILE PID_FILE HOST PORT CONTEXT MAX_TOKENS MAX_SESSIONS PENDING_REQUESTS SESSION_CACHE DRAFT_DEPTH MEMORY_BYTES STATE_SLAB WEIGHT_SLAB VRAM_BUSY_LIMIT WORKERS REQUEST_BODY_BYTES EXTRA_ARGS"
 declare -A override
 for k in $keys; do [ -n "${!k+x}" ] && override[$k]=${!k}; done
 # shellcheck disable=SC1090
@@ -23,7 +23,7 @@ for k in "${!override[@]}"; do printf -v "$k" '%s' "${override[$k]}"; done
 
 : "${LOOM_VENV:=$HOME/loom/.venv}" "${HOST:=127.0.0.1}" "${PORT:=8160}" "${CONTEXT:=max}" "${QUANT:=gsq}"
 : "${SESSION_CACHE:=4}" "${DRAFT_DEPTH:=3}" "${MAX_TOKENS:=4096}" "${MAX_SESSIONS:=1}" "${PENDING_REQUESTS:=64}" "${MEMORY_BYTES:=auto}"
-: "${STATE_SLAB:=8mib}" "${WEIGHT_SLAB:=64mib}" "${VRAM_BUSY_LIMIT:=600000000}" "${WORKERS:=8}"
+: "${STATE_SLAB:=8mib}" "${WEIGHT_SLAB:=64mib}" "${VRAM_BUSY_LIMIT:=600000000}" "${WORKERS:=8}" "${REQUEST_BODY_BYTES:=268435456}"
 : "${WATCHDOG:=1}" "${VISION:=1}" "${MMPROJ:=}" "${EXTRA_ARGS:=}" "${LOG_FILE:=./loom-serve.log}" "${PID_FILE:=./loom-serve.pid}"
 
 serve=$LOOM_VENV/bin/loom-serve
@@ -44,7 +44,7 @@ mkdir -p "$pkg/parameter"
 
 # Validate the model settings.
 int() { [[ $2 =~ ^[0-9]+$ ]] || { echo "$1 must be a positive integer (got '$2')"; exit 1; }; }
-for k in CONTEXT MAX_TOKENS MAX_SESSIONS PENDING_REQUESTS MEMORY_BYTES WORKERS PORT; do int $k "${!k}"; done
+for k in CONTEXT MAX_TOKENS MAX_SESSIONS PENDING_REQUESTS MEMORY_BYTES WORKERS REQUEST_BODY_BYTES PORT; do int $k "${!k}"; done
 [ "$CONTEXT" -le "$CONTEXT_MAX" ] || { echo "CONTEXT capped at $CONTEXT_MAX (tested limit for QUANT=$QUANT, DRAFT_DEPTH=$DRAFT_DEPTH)"; CONTEXT=$CONTEXT_MAX; }
 [ "$CONTEXT" -ge 4096 ] && [ $((CONTEXT % 16)) -eq 0 ] || { echo "CONTEXT must be >= 4096 and a multiple of 16"; exit 1; }
 [ "$MEMORY_BYTES" -le "$MEM_MAX" ] || { echo "MEMORY_BYTES capped at $MEM_MAX (tested)"; MEMORY_BYTES=$MEM_MAX; }
@@ -103,7 +103,7 @@ if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
 fi
 
 # shellcheck disable=SC2206
-args=(--device=amdgpu --listen=$HOST:$PORT --model=$pkg/model.json --workers=$WORKERS
+args=(--device=amdgpu --listen=$HOST:$PORT --model=$pkg/model.json --workers=$WORKERS --request_body_bytes=$REQUEST_BODY_BYTES
       --memory_bytes=$MEMORY_BYTES --pool_backing=elastic
       --state_slab_bytes=$STATE_SLAB --weight_slab_bytes=$WEIGHT_SLAB $EXTRA_ARGS)
 echo "loom-serve ${args[*]}"
