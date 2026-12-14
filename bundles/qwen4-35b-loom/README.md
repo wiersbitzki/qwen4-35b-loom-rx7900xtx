@@ -1,12 +1,12 @@
-# Qwen4-35B-A3B on loom-serve, RX 7900 XTX: GSQ IQ3_S (MTP + 512k) or unsloth UD-IQ4_XS
+# Qwen4-35B-A3B on loom-serve, RX 7900 XTX: GSQ IQ3_S (MTP + 700k) or unsloth UD-IQ4_XS
 
 OpenAI-compatible chat server for one 24 GB RX 7900 XTX (gfx1100), with optional image input, for two quants of
 the same model. Pick one with `QUANT` in `server.conf`:
 
 | `QUANT` | Weights | Context (crash-tested) | Decode / prefill (MTP 3) |
 |---|---|---|---|
-| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S, 16.6 GB, ~3.5 bits/weight | **512k with MTP** | 230–290 / 4,160–4,500 tok/s |
-| `iq4xs` | unsloth UD-IQ4_XS, 20.5 GB | 256k with MTP, 472k without | 213–263 / 4,450–4,820 tok/s |
+| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S, 16.6 GB, ~3.5 bits/weight | **700k with MTP** | 230–290 / 4,160–4,500 tok/s |
+| `iq4xs` | unsloth UD-IQ4_XS, 20.5 GB | 256k with MTP; without MTP 512k text-only (472k with images) | 213–263 / 4,450–4,820 tok/s |
 
 A 4-bit KV cache (~8 KB per token) and 8-bit sparse-attention keys make the long context fit. Defaults: image
 input, MTP depth 3, the tested maximum context, one request at a time. All crash-tested.
@@ -22,7 +22,8 @@ Speed (Loom, MTP 3, interleaved A/B runs; single runs vary by about ±15 %):
 | Prefill, two prompts | 4,160 / 4,500 tok/s | 4,450 / 4,820 tok/s |
 | ~234k-token prompt | prefill 1,982 tok/s, decode 163 tok/s, recall 6/6 | (256k max with MTP) |
 | ~502k-token prompt | prefill 2,537 tok/s, decode 116 tok/s, recall 6/6 | not possible with MTP |
-| Max context with MTP | **512k** | 256k |
+| ~737k-token prompt | prefill 1,561 tok/s, decode 98 tok/s, recall 6/6 | not possible |
+| Max context with MTP | **700k** | 256k |
 
 Quality:
 
@@ -101,9 +102,9 @@ Edit `server.conf`. Every setting is commented there. The common ones:
 | `QUANT` | gsq | `gsq` or `iq4xs` (see top) |
 | `GSQ_DIR` / `GGUF_DIR` / `MMPROJ` | see server.conf | weights (see 3.) |
 | `LOOM_VENV` | ~/loom/.venv | venv with hrx-loom |
-| `VISION` | 1 | image input on/off (gsq: crash-tested at 512k with MTP; iq4xs: with MTP at 256k, use 0 without MTP) |
+| `VISION` | 1 | image input on/off (gsq: crash-tested at 700k with MTP; iq4xs: with MTP at 256k, use 0 without MTP) |
 | `HOST` / `PORT` | 127.0.0.1 / 8160 | listen address (`0.0.0.0` = LAN, no authentication) |
-| `CONTEXT` | max | context window, multiple of 16; `max` = tested limit (gsq 524288; iq4xs 262144 with MTP, 483328 without) |
+| `CONTEXT` | max | context window, multiple of 16; `max` = tested limit (gsq 700000; iq4xs 262144 with MTP; without MTP 524288 text-only with `SESSION_CACHE` 0/1, else 483328) |
 | `MAX_TOKENS` | 4096 | default output limit when a request sets none |
 | `MAX_SESSIONS` / `PENDING_REQUESTS` | 1 / 64 | requests running at once (others queue) / queue length; >1 is not crash-safe |
 | `MEMORY_BYTES` | auto | GPU memory budget; `auto` = tested value (24.5 GB; iq4xs without MTP 25.1 GB), capped there |
@@ -160,17 +161,20 @@ Under systemd the watchdog runs in the foreground mode: on a hang it ends loom-s
 
 ## Limits and notes
 
-- **Crash tests, `QUANT=gsq` (Loom 0.3.0, `MAX_SESSIONS=1`, 512k, MTP 3), all passed** (iq4xs: `README.iq4xs.md`):
+- **Crash tests, `QUANT=gsq` (Loom 0.3.0, `MAX_SESSIONS=1`, 700k, MTP 3), all passed** (VRAM max 25.16 of 25.75 GB; iq4xs: `README.iq4xs.md`):
 
   | Test | Vision build | Text build |
   |---|---|---|
-  | two ~508k–517k requests back to back | passed | passed |
-  | 518k–520k request after other chats | passed | passed |
-  | two images right after a 512k request | passed (VRAM 23.8 → 24.7 GB) | – |
-  | request longer than the context | HTTP 400, server stays up | HTTP 400 |
-  | 505k chat + small chat + image at once | passed (the others wait, then answer) | – |
-  | switching between two 40k–70k chats | passed | passed |
-  | 3 × 30k chats, then 2 × 510k | passed (VRAM max 25.15 GB) | passed |
+  | two ~680k–690k requests sent at once (they run one after the other) | passed, twice | passed, twice |
+  | 689k–691k request after other chats | passed | passed, twice |
+  | two images right after a 691k request | passed | – |
+  | request longer than the context (720k) | HTTP 400, server stays up | – |
+  | 681k chat + small chat + image at once | passed (the others wait, then answer) | – |
+  | switching between two 60k chats | passed | passed |
+  | 3 × 30k chats, then the limit tests | – | passed, twice |
+
+  Before that the same suite passed at 512k. Measured beyond the default: text requests up to 734k work; at 780k
+  Loom refuses with HTTP 503 (server stays up).
 
 - **Known Loom 0.3.0 bug: the queue can hang.** While a long request runs, if an image request is queued
   *before* a text request, both wait forever (status: 0 active, 2 queued, GPU idle). It does not depend on
@@ -180,10 +184,11 @@ Under systemd the watchdog runs in the foreground mode: on a hang it ends loom-s
   saved chats are lost, so the next message re-reads its history. In the test, the restart happened about
   25 s after the long request finished. Log: `watchdog.log`.
 - **Context limits don't avoid it.** It's the order of requests, not their size, that triggers it. A lower
-  context limit in the client (e.g. Open WebUI auto-compact) changes nothing about the bug; the full 512k
+  context limit in the client (e.g. Open WebUI auto-compact) changes nothing about the bug; the full 700k
   can be used with or without images.
-- **Memory (gsq):** at 512k the vision build uses 23.8 GB before the first image and 24.7 GB after (projector about
-  0.9 GB, of the card's 25.75 GB). The text build doesn't get more context; the 0.9 GB only go to saved chats.
+- **Memory (gsq):** about 7 KB of VRAM per context token. The image projector takes about 0.9 GB once loaded; at 700k
+  the server peaked at 25.16 of the card's 25.75 GB. The text build doesn't get a higher limit; the 0.9 GB only go
+  to saved chats.
   Saved chats (`SESSION_CACHE`) and the prefix cache are evicted when a long request needs the memory;
   that only costs a re-read of the history, never lost content.
 - **Images in long chats:** a Loom bug (`loom-bug-prefix-cache-media.md`): an image added to a conversation that is

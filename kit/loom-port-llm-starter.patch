@@ -333,8 +333,16 @@ diff -ruN '--exclude=__pycache__' starter.orig/gen_moe.py starter/gen_moe.py
  # and the k weights are a softmax over the k picked logits.
 diff -ruN '--exclude=__pycache__' starter.orig/gen_ple.py starter/gen_ple.py
 --- starter.orig/gen_ple.py	2026-12-11 18:21:06.008598485 +0100
-+++ starter/gen_ple.py	2026-12-13 21:44:10.535674690 +0100
-@@ -63,7 +63,7 @@
++++ starter/gen_ple.py	2026-12-14 10:31:20.482461337 +0100
+@@ -52,6 +52,7 @@
+               ple_cache_slots_log2 (19), ple_file_head_offsets ([0]*n_heads)
+ """
+ import math
++import os
+ 
+ import numpy as np
+ 
+@@ -63,7 +64,7 @@
  Q5_QH_AT, Q5_QS_AT = 2, 6
  # Table formats g_ple_embed decodes (geo ple_table_fmt): block bytes of 32 values. Anything else stops the build: a package
  # that read another format with these offsets would serve garbage embeddings without an error.
@@ -343,16 +351,16 @@ diff -ruN '--exclude=__pycache__' starter.orig/gen_ple.py starter/gen_ple.py
  IQ4_NL_KVALUES = (-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113)   # ggml kvalues_iq4nl
  TOKENS_MAX = 8192   # main's epoch token / span ceiling (index.assume ranges)
  HIST_SKIP = 64      # bytes before the conv history in the PLE arena slot: the last ngram-1 token ids (+1, 0 = none)
-@@ -83,7 +83,7 @@
+@@ -83,7 +84,7 @@
      "ple_head_vocab": [10000019, 10000079, 10000103, 10000121, 10000139, 10000141, 10000169, 10000189, 10000223, 10000229,
                         10000247, 10000253, 10000261, 10000271, 10000303, 10000339],
      "ple_table_rows": 160003584, "ple_image_token": 248056, "vision": False,
 -    "stage_tokens": 2048, "ple_smap_tokens": 4096, "ple_cache_slots_log2": 19,
-+    "stage_tokens": 512, "ple_smap_tokens": 4096, "ple_cache_slots_log2": 18,
++    "stage_tokens": int(os.environ.get("PLE_STAGE_TOKENS", "512")), "ple_smap_tokens": 4096, "ple_cache_slots_log2": 18,
  }
  
  # Qwen3.8-Flash-Next (unsloth GGUF): H 2560, rank 320, 48 layers, GDN 16 k heads / 48 v heads, PLE head_dim 160. Its real
-@@ -430,6 +430,19 @@
+@@ -430,6 +431,19 @@
      IQ4_NL (18-byte blocks: f16 d, 16 bytes of nibbles): value = f32(d) * kvalues[qs[lane % 16] >> (4 * (lane >= 16)) & 15];
      Q8_0 (34-byte blocks: f16 d, 32 x i8): value = f32(d) * qs[lane]. Both as llama.cpp's dequantize_row_*: f32 products."""
      D, bb = g["ple_dim"], g["block_bytes"]
@@ -372,7 +380,7 @@ diff -ruN '--exclude=__pycache__' starter.orig/gen_ple.py starter/gen_ple.py
      s = "    %tq_off = index.constant 2 : offset\n"
      if fmt == "iq4_nl":
          s += _nl_book("    ")
-@@ -960,7 +973,7 @@
+@@ -960,7 +974,7 @@
            "      %s_abs = index.add %s_orig, %s_add : offset\n"
            "      scf.yield %s_abs : offset\n"
            "    }\n")
@@ -381,7 +389,7 @@ diff -ruN '--exclude=__pycache__' starter.orig/gen_ple.py starter/gen_ple.py
                         "    vector.store %hi_v, %out_view[%token, %hi_col] : vector<4xf32>, view<[%tokens]xDxf32>\n"
                         "  } else {\n"
                         "    %z4 = vector.splatf 0.0 : vector<4xf32>\n"
-@@ -1072,6 +1085,19 @@
+@@ -1072,6 +1086,19 @@
  
  
  # Q8_0 (f16 d, 32 x i8 at b_orig + 2): values q*4 .. and 16 + q*4 .. are bytes q*4 .. and 16 + q*4 ..
@@ -401,7 +409,7 @@ diff -ruN '--exclude=__pycache__' starter.orig/gen_ple.py starter/gen_ple.py
  _R_DEQUANT_Q8_0 = """    %b_off = index.scale %blk, %blk_bytes : index, offset -> offset
      %b_orig = index.add %row_base, %b_off : offset
      %d_view = buffer.view %staged[%b_orig] : buffer -> view<1xf16>
-@@ -1374,7 +1400,12 @@
+@@ -1374,7 +1401,12 @@
      return (b[:, 2:34].copy().view(np.int8).astype(np.float32) * d[:, None]).reshape(-1)
  
  

@@ -1,4 +1,4 @@
-# Qwen4-35B-A3B on AMD Loom (RX 7900 XTX): GSQ IQ3_S with MTP + 512k context
+# Qwen4-35B-A3B on AMD Loom (RX 7900 XTX): GSQ IQ3_S with MTP + 700k context
 
 Ready-to-run [Loom](https://github.com/ROCm/hrx-system) (`hrx-loom` 0.3.0, `loom-serve`) packages for
 Qwen4-35B-A3B on one 24 GB Radeon RX 7900 XTX (gfx1100), plus the changes to the
@@ -8,7 +8,7 @@ One bundle, [`bundles/qwen4-35b-loom`](bundles/qwen4-35b-loom), serves either qu
 
 | `QUANT` | Weights | Context with MTP | Decode (short) | Image input |
 |---|---|---|---|---|
-| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB) + unsloth n-gram table (IQ4_NL) | **512k** | 230–290 tok/s | yes |
+| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB) + unsloth n-gram table (IQ4_NL) | **700k** | 230–290 tok/s | yes |
 | `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) | 256k (472k without MTP) | 213–263 tok/s | yes |
 
 Its README covers install, weights, settings, crash-test results and known limits.
@@ -17,8 +17,8 @@ The bundle contains no weights; `start.sh` links them in from the GGUF files you
 ## Results (QUANT=gsq)
 
 - **Speed** (interleaved A/B against `QUANT=iq4xs`, MTP depth 3): decode 230 / 290 tok/s (unsloth 213 / 263),
-  prefill 4,160 / 4,500 tok/s (unsloth 4,450 / 4,820). At a 502k-token prompt: prefill 2,537 tok/s, decode 116 tok/s.
-- **Long context:** needle recall 6/6 at ~234k and ~502k tokens.
+  prefill 4,160 / 4,500 tok/s (unsloth 4,450 / 4,820). At a 502k-token prompt: prefill 2,537 tok/s, decode 116 tok/s; at 737k: prefill 1,561 tok/s, decode 98 tok/s.
+- **Long context:** needle recall 6/6 at ~234k, ~502k and ~737k tokens.
 - **Quality:**
 
   | | GSQ IQ3_S | unsloth UD-IQ4_XS |
@@ -32,8 +32,8 @@ The bundle contains no weights; `start.sh` links them in from the GGUF files you
 - **Correctness of the port:** golden-reference check against llama.cpp with the same GGUF; all differences are at near-ties.
   Kernel tests: 82/82 MoE prefill/dedup cases and 11/11 MoE decode chains pass; the new IQ decoders match
   gguf-py's reference dequantizer bit for bit on 4,096 real blocks per format.
-- **Crash tests** at 512k with MTP, vision and text-only builds: back-to-back 508k–520k requests, images right after
-  and during a 505k request, over-long requests (HTTP 400), switching between chats. All passed.
+- **Crash tests** at 512k and 700k with MTP, vision and text-only builds: back-to-back 680k–690k requests, images right after
+  and during a 681k request, over-long requests (HTTP 400), switching between chats. All passed.
 
 ## What changed in the kit
 
