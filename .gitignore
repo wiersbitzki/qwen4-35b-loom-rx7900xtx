@@ -1,0 +1,6 @@
+*.log
+*.pid
+__pycache__/
+*.npy
+bundles/*/package*/parameter/*
+*.gguf
