@@ -291,7 +291,6 @@ bundles/qwen4-35b-loom/   the ready-to-run bundle for both quants (without weigh
 kit/           starter-kit patch, the IQ decoder generator gen_iq.py, unit tests for the decoders
 scripts/       build.sh, mk.sh (build + 4-bit KV + MTP depth), mkgsq.sh (optimized GSQ build), kvq.py (4-bit KV rewrite)
 configs/       the model configs the packages were built from (text and vision; unsloth and GSQ)
-harden/        crash-test harness (run.sh, dirty.sh, vtest.sh, imgmix.sh) and its test images
 eval/          HumanEval runner against an OpenAI-compatible endpoint
 ```
 
