@@ -7,13 +7,14 @@ needed to build the packages.
 
 One bundle, [`bundles/qwen4-35b-loom`](bundles/qwen4-35b-loom), serves either quant (`QUANT=` in `server.conf`):
 
-| `QUANT` | Weights | Context (crash-tested) | Decode (short) | Prefill (1k–2k / 32k) | Image input |
+| `QUANT` | Weights | Context | Decode (thinking on / off) | Prefill (1k–2k / 32k) | Image input |
 |---|---|---|---|---|---|
-| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB, ~3.5 bits/weight) + n-gram table | **700k with MTP** (with images in the chat: ~560k) | 230–290 tok/s | 4,160–4,500 / 2,930 tok/s | yes, up to ~560k |
-| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) + n-gram table | 256k with MTP; without MTP 512k (text only) | 213–263 tok/s | 4,450–4,820 tok/s / – | yes, with MTP (256k) |
+| `gsq` (default) | ISTA-DASLab GSQ-RCO IQ3_S (16.6 GB, ~3.5 bits/weight) + n-gram table | **700k with MTP**, crash-tested (with images in the chat: ~560k) | 236 / 263 tok/s | 4,160–4,500 / 2,930 tok/s | yes, up to ~560k |
+| `iq4xs` | unsloth UD-IQ4_XS (20.5 GB) + n-gram table | 256k with MTP (one crash in testing, see [Limits](#limits-and-notes)); without MTP 512k (text only, crash-tested) | 229 / 248 tok/s | 4,450–4,820 tok/s / – | yes, with MTP, up to ~80k |
 
-Decode speeds are greedy (`temperature` 0). With the default sampling in thinking mode (`temperature` 1.0) MTP drafts
-hit less often: about 190 tok/s for `gsq`.
+Decode speeds use the default sampling (model card values, see [step 6](#6-start-and-test)): median of 24 answers
+(6 prompts × 4 seeds, up to 800 tokens). MTP speed depends on the text: 80 % of the answers were between about
+180 and 365 tok/s with thinking off and between about 210 and 270 tok/s with thinking on.
 
 A 4-bit KV cache (~7–8 KB per token) and 8-bit sparse-attention keys make the long context fit. Both quants share
 the model's n-gram embedding table: part 2 of unsloth's GGUF (IQ4_NL, 11.5 GB). It is not loaded into VRAM; the
@@ -106,7 +107,7 @@ The defaults are the tested ones. Every setting is commented in `server.conf`; t
 | `QUANT` | gsq | `gsq` or `iq4xs` (see top) |
 | `GSQ_DIR` / `GGUF_DIR` / `MMPROJ` | see server.conf | weights (step 4) |
 | `LOOM_VENV` | ~/loom/.venv | venv with hrx-loom |
-| `VISION` | 1 | image input on/off (gsq: crash-tested at 700k with MTP; iq4xs: with MTP at 256k, use 0 without MTP) |
+| `VISION` | 1 | image input on/off (gsq: crash-tested at 700k with MTP; iq4xs: with MTP, images up to ~80k; use 0 without MTP) |
 | `HOST` / `PORT` | 127.0.0.1 / 8160 | listen address (`0.0.0.0` = LAN; the server has no authentication) |
 | `CONTEXT` | max | context window, multiple of 16; `max` = tested limit (gsq 700000; iq4xs 262144 with MTP; without MTP 524288 text-only with `SESSION_CACHE` 0/1, else 483328) |
 | `MAX_TOKENS` | 4096 | default output limit when a request sets none |
@@ -175,11 +176,21 @@ Under systemd the watchdog runs in foreground mode: on a hang it ends loom-serve
 | Requests wait forever, GPU idle | Queue bug: the watchdog restarts after `WATCHDOG_STUCK` s (default 120) |
 | HTTP 400 `at most … image occurrences` | More than 256 images in one chat |
 | HTTP 400 / 503 on very long input | Longer than the context (700k), or the memory budget is exhausted |
-| HTTP 503 `image producer or language continuation exceeds …` | Image in a chat where prompt + `max_tokens` is over ~560k; lower `max_tokens` or send the image in a new chat |
+| HTTP 503 `image producer or language continuation exceeds …` | Image in a chat where prompt + `max_tokens` is over ~560k (`gsq`) or ~80k (`iq4xs` with MTP); lower `max_tokens` or send the image in a new chat |
 
 ## Results
 
-RX 7900 XTX, hrx-loom 0.3.0, MTP depth 3, interleaved A/B runs (single runs vary by about ±15 %):
+RX 7900 XTX, hrx-loom 0.3.0, MTP depth 3.
+
+Decode with the default sampling (tok/s):
+
+| | `gsq` thinking on / off | `iq4xs` thinking on / off |
+|---|---|---|
+| 6 short prompts × 4 seeds, median (10–90 %) | 236 (208–266) / 263 (181–365) | 229 (214–272) / 248 (185–356) |
+| After a 2k prompt (one prompt, median of 3) | 240 / 277 | 269 / 252 |
+| After a 32k prompt (one prompt, median of 3) | 243 / 214 | 223 / 203 |
+
+Greedy (`temperature` 0), interleaved A/B runs (single runs vary by about ±15 %):
 
 | | `gsq` | `iq4xs` |
 |---|---|---|
@@ -202,7 +213,18 @@ RX 7900 XTX, hrx-loom 0.3.0, MTP depth 3, interleaved A/B runs (single runs vary
 MTP (`iq4xs`, unsloth weights from Dec 7): decode 1.8× faster at 2k context (268 vs 150 tok/s) and 2× at 255k
 (192 vs 98 tok/s); depth 1: 218, depth 2: 238 tok/s at 2k. The output is the same as without MTP.
 
-Quality:
+Quality on Loom with the default sampling, average of 3 runs (single runs in brackets):
+
+| | `gsq` | `iq4xs` |
+|---|---|---|
+| HumanEval, thinking off (164 tasks) | 92.9 % (153, 151, 153) | 94.3 % (153, 154, 157) |
+| HumanEval, thinking on, every 4th task (41) | 94.3 % (39, 38, 39) | 97.6 % (39, 41, 40) |
+| GSM8K, thinking off (100 tasks) | 97.7 % (97, 98, 98) | 97.7 % (98, 98, 97) |
+
+The differences between the quants are about as large as the spread between runs. No thinking answer ran into the 32k
+token limit; with thinking off, 4 of 984 HumanEval answers hit their 2,048-token limit.
+
+Quality, greedy:
 
 | | GSQ IQ3_S | unsloth UD-IQ4_XS |
 |---|---|---|
@@ -212,7 +234,7 @@ Quality:
 | GSM8K, 100 tasks (llama.cpp) | 97/100 | 99/100 |
 | Perplexity prose / Python / C (llama.cpp) | 2.94 / 2.214 / 1.647 | 2.54 / 2.206 / 1.645 |
 
-GSQ is as good as the 4-bit quant on code and slightly worse on general prose.
+GSQ is about as good as the 4-bit quant on code and math and slightly worse on general prose (perplexity).
 
 **Correctness of the port:** golden-reference check against llama.cpp with the same GGUF: 3 prompts differ with
 `gsq`, 4 with `iq4xs`, all at near-ties (llama.cpp's own re-run differs there too). Outputs are identical for
@@ -237,8 +259,10 @@ Images: 6 test images compared token by token with llama.cpp (same projector); 5
 
   The same suite passed at 512k before. Beyond the default, text requests up to 734k work; at 780k Loom refuses
   with HTTP 503 (server stays up).
-- **Crash tests, `iq4xs`:** MTP at 256k (text and images) and, without MTP, 512k text-only (`VISION=0`,
-  `SESSION_CACHE` 0/1) passed. What failed and is therefore capped by `start.sh`: 512k with more saved chats
+- **Crash tests, `iq4xs`:** without MTP, 512k text-only (`VISION=0`, `SESSION_CACHE` 0/1) passed, with only about
+  50 MB of VRAM left (25.70 of 25.75 GB). **MTP at 256k with images is not crash-safe:** in the last run two
+  ~254k requests sent at once right after a start crashed it; after a restart the same step and all others passed, as
+  had earlier runs. Use `gsq` for long contexts with images. What failed before and is therefore capped by `start.sh`: 512k with more saved chats
   (a ~509k request after other chats), images without MTP near 470k–512k, a ~270k request with MTP, memory budgets
   of 24.0–24.6 GB without MTP, and several long requests at once (`MAX_SESSIONS` > 1). A failure means Loom loses
   the weights: every request then gets HTTP 503 "model residency is waiting for capacity" until a restart.
@@ -257,10 +281,13 @@ Images: 6 test images compared token by token with llama.cpp (same projector); 5
 - **Images in long chats (Loom bug):** an image added to a conversation resumed from a saved snapshot re-reads the
   whole conversation (about 3–4 minutes at 500k). Send images in a separate short chat if that matters.
   Large pictures are scaled down: a 3000×2000 photo becomes about 4,000 prompt tokens.
-- **Images in very long chats (`gsq`): up to about 560k.** A request with an image reserves the image encoder (0.9 GB)
+- **Images in long chats: up to about 560k (`gsq`) or 80k (`iq4xs` with MTP).** A request with an image reserves the image encoder (0.9 GB)
   and the KV for prompt + `max_tokens` at once; the 700k context only fits without the encoder. So with an image in
-  the chat, prompt + `max_tokens` must stay below about 560k (measured: 562k passed, 569k refused). Above that Loom
+  the chat, prompt + `max_tokens` must stay below about 560k (measured: 564.8k passed, 566.2k refused). Above that Loom
   answers HTTP 503 "image producer or language continuation exceeds the serving memory limit"; nothing crashes.
+  In real chats of 386k and 530k tokens the text in a test image was read correctly; at 564k one letter was wrong.
+  `iq4xs` with MTP: up to about 80k (80.5k passed, 81.6k refused). Without MTP images were accepted up to 482k, but
+  an image during or after a very long request has crashed that setup, so use `VISION=0` there.
   Text-only chats keep the full 700k. Keep `max_tokens` modest (e.g. 32k): Loom counts it as used context up front.
 - **Not supported:** video input (Loom 0.3.0); the DFlash2 drafter (builds, but produces nonsense in Loom 0.3.0).
 
